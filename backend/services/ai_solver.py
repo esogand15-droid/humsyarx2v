@@ -617,6 +617,111 @@ _ASPECT_TO_SIZE = {
     '2:3': '683x1024', '21:9': '1792x768', '5:4': '1024x819', '4:5': '819x1024',
 }
 
+
+# 🎨 فاز ۱ — سقف هم‌زمانی سراسری تولید تصویر (provider فرقی نمی‌کند)
+IMAGE_MAX_CONCURRENT = max(1, int(os.getenv('IMAGE_MAX_CONCURRENT', '2')))
+_image_sem = asyncio.Semaphore(IMAGE_MAX_CONCURRENT)
+
+# 🩺 سلامت اکانت Google Flow (useapi.net) — کش ۱۰ دقیقه‌ای؛ ناسالم = خاموش موقت
+_FLOW_HEALTH_TTL = 600.0
+_flow_health_cache: dict = {'at': 0.0, 'ok': None, 'detail': ''}
+
+
+async def flow_provider_health(api_key: str, email: str, base_url: str | None = None,
+                               force: bool = False) -> tuple[bool, str]:
+    """GET /accounts — اکانتِ مطلوب باید موجود و health آن OK باشد.
+
+    fail-closed: هر شکست ارتباط/فرمت = ناسالم (قابلیت موقتاً خاموش)."""
+    global _flow_health_cache
+    now = time.monotonic()
+    if not force and _flow_health_cache['ok'] is not None and (now - _flow_health_cache['at']) < _FLOW_HEALTH_TTL:
+        return bool(_flow_health_cache['ok']), _flow_health_cache['detail']
+    email = (email or '').strip()
+    base = ((base_url or '').strip() or 'https://api.useapi.net/v1/google-flow').rstrip('/')
+    if not email:
+        return False, 'flow_email تنظیم نشده'
+    ok, detail = False, ''
+    try:
+        async with _image_http_client(20) as client:
+            resp = await client.get(
+                f"{base}/accounts",
+                headers={'Authorization': f'Bearer {api_key}', 'Accept': 'application/json'})
+        if resp.status_code == 200:
+            accounts = resp.json()
+            if not isinstance(accounts, list):
+                accounts = (accounts or {}).get('accounts') or []
+            acc = next((a for a in accounts
+                        if isinstance(a, dict) and (a.get('email') or '').strip().lower() == email.lower()), None)
+            if acc is None:
+                detail = 'email در اکانت‌های useapi یافت نشد'
+            else:
+                h = str(acc.get('health') or 'OK').strip().upper()
+                if h in ('', 'OK', 'READY', 'ACTIVE', 'GOOD'):
+                    ok, detail = True, ''
+                else:
+                    detail = f'health={h}'
+        else:
+            detail = f'HTTP {resp.status_code}'
+    except Exception as exc:
+        detail = f'{type(exc).__name__}'
+    _flow_health_cache = {'at': now, 'ok': ok, 'detail': detail}
+    if not ok:
+        logger.warning("flow provider unhealthy: %s", detail)
+    return ok, detail
+
+
+# ✍️ ارتقای پرامپت تصویر: فارسی → انگلیسی توصیفی (یک فراخوانِ کوچک؛ شکست = استفاده از اصلی)
+_IMAGE_PROMPT_SYS = (
+    "You are a prompt engineer for an AI image generator. The user writes a short image "
+    "request (often in Persian). Rewrite it as ONE vivid, detailed English prompt (max 60 "
+    "words): subject, composition, lighting, style, mood. No preamble, no quotes, no "
+    "explanations — output ONLY the prompt. Keep medical/academic subjects scientifically "
+    "plausible."
+)
+
+_FA_RE = None  # lazy
+
+
+async def enhance_image_prompt(prompt: str, api_key: str, model: str,
+                               enabled: bool = True) -> tuple[str, bool]:
+    """اگر پرامپت فارسی بود، با مدل متن به انگلیسی توصیفی ارتقا می‌یابد.
+
+    fail-open: هر شکست → (پرامپت اصلی، False). هرگز خطا به بالا نمی‌رود."""
+    global _FA_RE
+    if not enabled or not api_key:
+        return prompt, False
+    if _FA_RE is None:
+        _FA_RE = re.compile(r'[؀-ۿ]')
+    if not _FA_RE.search(prompt or ''):
+        return prompt, False
+    url = ("https://generativelanguage.googleapis.com/v1beta/models/"
+           f"{model}:generateContent")
+    payload = {
+        'contents': [{'role': 'user',
+                      'parts': [{'text': f"{_IMAGE_PROMPT_SYS}\n\nUser request: {prompt}"}]}],
+        'generationConfig': {'maxOutputTokens': 200, 'temperature': 0.4},
+    }
+    try:
+        async with _image_http_client(20) as client:
+            resp = await client.post(url, headers={
+                'Content-Type': 'application/json', 'x-goog-api-key': api_key},
+                json=payload)
+        if resp.status_code != 200:
+            logger.warning("img prompt enhance HTTP %s", resp.status_code)
+            return prompt, False
+        data = resp.json()
+        parts = (((data.get('candidates') or [{}])[0].get('content') or {})
+                 .get('parts') or [])
+        out = ''.join(p.get('text', '') for p in parts if isinstance(p, dict)).strip()
+        out = ' '.join(out.split())
+        if 3 <= len(out) <= 600 and not out.startswith('```'):
+            return out, True
+        return prompt, False
+    except Exception as exc:
+        logger.warning("img prompt enhance failed: %s", type(exc).__name__)
+        return prompt, False
+
+
 async def _generate_image_gemini(api_key: str, model: str, prompt: str,
                                   aspect_ratio: str, timeout: int, max_retries: int,
                                   image_size: str = '1K') -> dict:
@@ -1054,6 +1159,17 @@ async def generate_image(api_key: str, model: str, prompt: str,
     if not provider:
         provider = _detect_provider_for_model(model) or 'gemini'
     pcfg = provider_config or {}
+    # سقف هم‌زمانی سراسری: تصویر حریص است؛ دو رشتهٔ موازی برای کل سیستم
+    async with _image_sem:
+        return await _generate_image_dispatch(
+            api_key, model, prompt, aspect_ratio, timeout, max_retries,
+            provider, image_size, pcfg)
+
+
+async def _generate_image_dispatch(api_key: str, model: str, prompt: str,
+                                   aspect_ratio: str, timeout: int, max_retries: int,
+                                   provider: str, image_size: str,
+                                   pcfg: dict) -> dict:
     if provider == 'flow':
         # تولید Flow/پل مرورگر می‌تواند ۱-۳ دقیقه طول بکشد؛ سقف زمان را بالا می‌بریم
         return await _generate_image_flow(api_key, model, prompt, aspect_ratio,
@@ -1707,6 +1823,7 @@ async def get_ai_config() -> dict:
     if image_size not in IMAGE_SIZES:
         image_size = '1K'
     # 🌊 پیکربندی providerهای تصویرِ وب‌محور — ایمیل Flow و نشانی پل WebAI2API
+    image_prompt_enhance = str(raw.get('ai_image_prompt_enhance', '1')) not in ('0', 'false', 'False', '')
     flow_email = ((raw.get('ai_flow_email') or os.getenv('USEAPI_EMAIL', '')) or '').strip()
     flow_base = ((raw.get('ai_flow_base') or os.getenv('USEAPI_BASE', '')) or '').strip()
     web2api_base = ((raw.get('ai_web2api_base') or os.getenv('WEB2API_BASE', '')) or '').strip()
@@ -1768,6 +1885,7 @@ async def get_ai_config() -> dict:
         'image_api_key':    image_api_key,
         'image_daily_limit': image_daily_limit,
         # 🌊 providerهای تصویرِ وب‌محور
+        'image_prompt_enhance': image_prompt_enhance,
         'flow_email':       flow_email,
         'flow_base':        flow_base,
         'web2api_base':     web2api_base,
@@ -4445,9 +4563,15 @@ async def handle_ai_image_prompt(update: Update, context: ContextTypes.DEFAULT_T
 
         img_bytes = base64.b64decode(res['data_b64'])
         from io import BytesIO
+        # 🔄 فاز ۱ — متن آخرین پرامپت برای دکمهٔ «دوباره» نگه داشته می‌شود
+        context.user_data['last_image_prompt'] = text
         await update.message.reply_photo(
             BytesIO(img_bytes), filename='humsyar_image.png',
-            caption=f"🎨 تصویرت آماده شد!\n«{text[:80]}»")
+            caption=(f"🎨 تصویرت آماده شد!\n«{text[:80]}»\n\n"
+                     "⚠️ تصویر تولیدشده با هوش مصنوعی است؛ برای مرجع علمی استفاده نشود."),
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("🔄 دوباره بساز", callback_data='aiu:imgretry')],
+            ]))
         if uid != ADMIN_ID and img_limit > 0:
             try:
                 await db.ai_image_inc(uid, today)
@@ -6237,6 +6361,33 @@ async def ai_user_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.message.reply_text(
             "💬 هر سوالی داری بفرست؛ برای ساخت تصویر دوباره از منو یا "
             "دکمه‌ی 🎨 استفاده کن.")
+        return
+
+    if action == 'imgretry':
+        # 🔄 بازتولید با همان پرامپت قبلی — dummy update مثل مسیر متن
+        await query.answer()
+        last_prompt = (context.user_data.get('last_image_prompt') or '').strip()
+        if not last_prompt:
+            await query.message.reply_text(
+                "چیزی برای دوباره ساختن پیدا نکردم — اول یک تصویر بساز.")
+            return
+        cfg = await get_ai_config()
+        if not cfg['enabled'] or not cfg.get('image_enabled'):
+            await query.message.reply_text("🎨 بخشِ ساخت تصویر فعلاً غیرفعال است.")
+            return
+        from telegram import Message as _TgMessage
+        dummy_update = Update(
+            update_id=getattr(update, 'update_id', None),
+            message=_TgMessage(
+                message_id=getattr(query.message, 'message_id', 1),
+                date=datetime.now(),
+                chat=update.effective_chat,
+                from_user=update.effective_user,
+                text=last_prompt,
+            ),
+        )
+        context.user_data['mode'] = 'ai_image_prompt'
+        await handle_ai_image_prompt(dummy_update, context)
         return
 
     if action == 'live':

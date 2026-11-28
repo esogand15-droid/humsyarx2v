@@ -639,6 +639,42 @@ export function getMockResponse<T>(path: string, init?: RequestInit): T | undefi
   if (p.includes('/ink/strokes/')) {
     return { strokes: [], count: 0 } as unknown as T;
   }
+  if (p.includes('/ai/generate-image-job')) {
+    return {
+      ok: true,
+      job_id: 'demo_img_1',
+      status: 'done',
+      usage: { used_today: 1, daily_limit: 10, remaining: 9, unlimited: false },
+    } as unknown as T;
+  }
+  if (p.includes('/ai/image-jobs/')) {
+    const base = import.meta.env.BASE_URL || '/';
+    return {
+      job_id: 'demo_img_1',
+      status: 'done',
+      prompt_original: 'دیاگرام آموزشی چرخهٔ کربن',
+      model: 'nano-banana-2-lite',
+      aspect_ratio: '1:1',
+      has_file: true,
+      file_url: `${base}demo-image.svg`,
+      mime: 'image/svg+xml',
+      created_at: '',
+    } as unknown as T;
+  }
+  if (p.includes('/ai/image-jobs')) {
+    const base = import.meta.env.BASE_URL || '/';
+    const mk = (i: number) => ({
+      job_id: `demo_img_${i}`,
+      status: 'done',
+      prompt_original: 'نمونهٔ تصویر دمو — خروجی هوشیار',
+      model: 'nano-banana-2-lite',
+      aspect_ratio: '1:1',
+      has_file: true,
+      file_url: `${base}demo-image.svg`,
+      created_at: '',
+    });
+    return { items: [mk(1), mk(2), mk(3)], page: 1, has_more: false } as unknown as T;
+  }
   if (p.includes('/ink/notebook/')) {
     // دفتر دمو با محتوای واقعی تا پرش به هایلایت/ویس در حالت دمو هم QA شود
     return {

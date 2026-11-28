@@ -448,6 +448,54 @@ export const ai = {
       body: JSON.stringify({ prompt, aspect_ratio }),
     }),
 
+  /** 🎨 فاز ۱ — تولید ناهمزمان: فوراً job_id می‌دهد؛ نتیجه با getImageJob گرفته می‌شود */
+  generateImageJob: (prompt: string, aspect_ratio = '1:1') =>
+    apiCall<{
+      ok: boolean;
+      job_id: string;
+      status: string;
+      usage?: { used_today: number; daily_limit: number; remaining: number | null; unlimited: boolean };
+    }>('/api/ai/generate-image-job', {
+      method: 'POST',
+      body: JSON.stringify({ prompt, aspect_ratio }),
+    }),
+
+  /** وضعیت یک job تصویر — وقتی done شد file_url آمادهٔ نمایش است */
+  getImageJob: (jobId: string) =>
+    apiCall<{
+      job_id: string;
+      status: 'queued' | 'running' | 'done' | 'failed';
+      prompt_original?: string;
+      model?: string;
+      aspect_ratio?: string;
+      error_code?: string;
+      error_message?: string;
+      mime?: string;
+      has_file?: boolean;
+      file_url?: string;
+      created_at?: string;
+    }>(`/api/ai/image-jobs/${encodeURIComponent(jobId)}`),
+
+  /** گالری شخصی — تصویرهای ساخته‌شدهٔ همین کاربر، جدیدترین اول */
+  listImageJobs: (page = 1, limit = 12) =>
+    apiCall<{
+      items: Array<{
+        job_id: string;
+        status: string;
+        prompt_original: string;
+        model?: string;
+        aspect_ratio?: string;
+        has_file?: boolean;
+        file_url?: string;
+        error_message?: string;
+        created_at?: string;
+      }>;
+      page: number;
+      has_more: boolean;
+    }>(`/api/ai/image-jobs?page=${page}&limit=${limit}`),
+
+  imageJobFileUrl: (jobId: string) => `/api/ai/image-jobs/${encodeURIComponent(jobId)}/file`,
+
   liveConfig: () =>
     apiCall<{
       enabled: boolean;

@@ -782,7 +782,7 @@ async def health_deep():
 # حالا تست واقعاً وجود دارد و روی هر push اجرا می‌شود.
 # هر تغییر عمدیِ سطح API باید این عدد و EXPECTED_OPENAPI_OPERATIONS در
 # tests/test_route_inventory.py را هم‌زمان به‌روز کند.
-_ROUTE_BASELINE = 797  # 785 +11 تسک‌های بورد برنامه (PATCH/DELETE/…) +1 ink/notebook −2 حذف ثبت دوبارهٔ مسیرهای تسک
+_ROUTE_BASELINE = 801  # 785 +11 تسک‌های بورد برنامه (PATCH/DELETE/…) +1 ink/notebook −2 حذف ثبت دوبارهٔ مسیرهای تسک
 
 
 def _walk_included_routes(routes, prefix: str = "") -> list:

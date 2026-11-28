@@ -190,3 +190,30 @@
 .ais-turn--ai {
   background: color-mix(in srgb, #10b981 13%, transparent);
 }
+
+/* ── گالری تصویرهای ساخته‌شدهٔ کاربر ── */
+.ais-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.ais-gallery__item {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  padding: 0;
+  background: var(--paper-3);
+  cursor: pointer;
+  aspect-ratio: 1;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+.ais-gallery__item:hover {
+  border-color: var(--brand);
+  transform: scale(1.03);
+}
+.ais-gallery__item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

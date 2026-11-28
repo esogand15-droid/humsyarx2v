@@ -69,6 +69,11 @@ from backend.api.auth import (
 )
 from backend.api.rate_limit import rate_limit_dependency, rate_limit_user
 from backend.database.database import db
+from backend.services import image_jobs
+from backend.services.ai_solver import (
+    enhance_image_prompt,
+    flow_provider_health,
+)
 from backend.core.time_utils import now_utc, parse_machine_datetime, today_tehran, utc_now_iso
 
 logger = logging.getLogger(__name__)
@@ -2169,6 +2174,193 @@ async def generate_image_ep(body: ImageGenBody,
         }
     finally:
         await ai_release_inflight(uid)
+
+
+# ═══════════════════════════════════════════════════════════════
+#  🎨 فاز ۱ — تولید تصویر ناهمزمان (job) + گالری شخصی
+# ═══════════════════════════════════════════════════════════════
+
+
+class ImageJobBody(BaseModel):
+    prompt: str = Field(min_length=IMAGE_PROMPT_MIN, max_length=IMAGE_PROMPT_MAX)
+    aspect_ratio: str = Field(default="1:1", max_length=8)
+
+
+def _admin_uid() -> int:
+    try:
+        return int(os.getenv("ADMIN_ID", "0") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+async def _run_image_job(job_id: str, uid: int, prompt: str, aspect_ratio: str,
+                         source: str) -> None:
+    """کارگر پس‌زمینه: سلامت provider → ارتقای پرامپت → تولید → ذخیرهٔ پایدار."""
+    import base64 as _b64
+    import time as _time
+    started = _time.monotonic()
+    try:
+        await image_jobs.mark_running(job_id)
+        config = await get_ai_config()
+        if not config.get("enabled"):
+            await image_jobs.mark_failed(job_id, "AI_DISABLED", "هوشیار فعلاً غیرفعال است")
+            return
+        if not config.get("image_enabled"):
+            await image_jobs.mark_failed(job_id, "IMAGE_DISABLED", "تولید تصویر فعلاً غیرفعال است")
+            return
+        provider = config.get("image_provider") or "gemini"
+        model = config.get("image_model") or ""
+        keys = config.get("image_api_key_list") or ([config.get("image_api_key")] if config.get("image_api_key") else [])
+        key = keys[0] if keys else ""
+        if not key:
+            await image_jobs.mark_failed(job_id, "IMAGE_AUTH_ERROR", "کلید ساخت تصویر تنظیم نشده است")
+            return
+        if provider == "flow" and not (config.get("flow_email") or "").strip():
+            await image_jobs.mark_failed(job_id, "FLOW_NO_EMAIL", "ایمیل اکانت Flow تنظیم نشده است")
+            return
+
+        # 🩺 سلامت provider (فقط flow) — ناسالم = job ناموفق با پیام شفاف
+        if provider == "flow":
+            ok, detail = await flow_provider_health(key, config.get("flow_email") or "",
+                                                    config.get("flow_base") or "")
+            if not ok:
+                await image_jobs.mark_failed(
+                    job_id, "FLOW_UNHEALTHY",
+                    "سرویس تصویر موقتاً در دسترس نیست — کمی بعد دوباره امتحان کن.")
+                logger.warning("image job %s provider unhealthy: %s", job_id, detail)
+                return
+
+        # ✍️ ارتقای پرامپت فارسی → انگلیسی توصیفی (شکست = پرامپت اصلی)
+        prompt_final = prompt
+        try:
+            prompt_final, _enh = await enhance_image_prompt(
+                prompt, config.get("api_key") or "", config.get("model") or "",
+                enabled=bool(config.get("image_prompt_enhance", True)))
+        except Exception:
+            prompt_final = prompt
+        await image_jobs.mark_running(job_id, prompt_final=prompt_final)
+
+        pcfg = {
+            "flow_email": config.get("flow_email") or "",
+            "flow_base": config.get("flow_base") or "",
+            "web2api_base": config.get("web2api_base") or "",
+        }
+
+        async def _gen_once(k: str) -> dict:
+            return await generate_image(
+                k, model, prompt_final, aspect_ratio,
+                provider=provider,
+                image_size=config.get("image_size") or "1K",
+                provider_config=pcfg)
+
+        res = await run_with_key_failover(provider, keys, _gen_once, label="image-job")
+        img_bytes = _b64.b64decode(res["data_b64"])
+        mime = res.get("mime") or "image/jpeg"
+        path = image_jobs.file_path_for(job_id, mime)
+        size = await asyncio.to_thread(image_jobs.write_image_file_sync, path, img_bytes)
+        await image_jobs.mark_done(job_id, path.name, mime, size, prompt_final=prompt_final)
+        logger.info("IMAGE_JOB_OK rid=%s uid=%s provider=%s latency_ms=%s bytes=%s",
+                    job_id, uid, provider, int((_time.monotonic() - started) * 1000), size)
+    except AiImageError as e:
+        logger.warning("IMAGE_JOB_FAILED rid=%s uid=%s code=%s", job_id, uid, e.code)
+        await image_jobs.mark_failed(job_id, e.code, e.user_message)
+    except asyncio.CancelledError:
+        await image_jobs.mark_failed(job_id, "IMAGE_CANCELLED", "عملیات لغو شد")
+        raise
+    except Exception:
+        logger.exception("IMAGE_JOB_CRASH rid=%s uid=%s", job_id, uid)
+        await image_jobs.mark_failed(job_id, "IMAGE_CRASH", "خطای غیرمنتظره — دوباره تلاش کن.")
+    finally:
+        await ai_release_inflight(uid)
+
+
+@router.post("/generate-image-job",
+             dependencies=[Depends(rate_limit_dependency("ai_image", 20, 3600, by_user=True))])
+async def generate_image_job_ep(body: ImageJobBody, user=Depends(require_feature("ai_image"))):
+    """🎨 شروع job تولید تصویر — فوراً job_id می‌دهد؛ نتیجه با GET /image-jobs/{id}."""
+    uid = user["id"]
+    prompt = (body.prompt or "").strip()
+    aspect_ratio = (body.aspect_ratio or "1:1").strip()
+    if aspect_ratio not in IMAGE_ASPECT_RATIOS:
+        raise HTTPException(status_code=422, detail="نسبت تصویر معتبر نیست")
+
+    config = await _ensure_available(uid)
+    if not config.get("image_enabled"):
+        raise HTTPException(status_code=503, detail="تولید تصویر فعلاً غیرفعال است")
+    effective_key = config.get("image_api_key") or config.get("api_key") or ""
+    if not effective_key:
+        raise HTTPException(status_code=503,
+                            detail="کلید ساخت تصویر تنظیم نشده — از پنل مدیریت کلید مربوطه را وارد کن")
+
+    limit = max(0, int(config.get("image_daily_limit") or 0))
+    today = today_tehran().isoformat()
+    used = await db.ai_image_used_today(uid, today)
+    is_admin = uid == _admin_uid()
+    if limit and not is_admin and used >= limit:
+        raise HTTPException(status_code=429,
+                            detail=f"سهمیه روزانه ساخت تصویر تمام شده است ({used}/{limit})")
+
+    # یک عملیات AI در لحظه برای هر کاربر (همان قفل مشترک ربات/وب)
+    await _acquire_user(uid)
+    job_id = await image_jobs.create_job(
+        uid, "web", prompt, config.get("image_model") or "",
+        aspect_ratio, config.get("image_provider") or "gemini")
+    task = asyncio.create_task(_run_image_job(job_id, uid, prompt, aspect_ratio, "web"))
+    setattr(task, "_hz_image_job", job_id)  # نشانهٔ اشکال‌زدایی
+    return {
+        "ok": True,
+        "job_id": job_id,
+        "status": "queued",
+        "usage": {
+            "used_today": used,
+            "daily_limit": limit,
+            "remaining": (max(0, limit - used) if limit else None),
+            "unlimited": limit == 0 or is_admin,
+        },
+    }
+
+
+@router.get("/image-jobs/{job_id}")
+async def image_job_status_ep(job_id: str, user=Depends(get_current_user)):
+    uid = user["id"]
+    d = await image_jobs.get_job(job_id)
+    if not d:
+        raise HTTPException(status_code=404, detail="job پیدا نشد")
+    if int(d.get("user_id") or 0) != uid and uid != _admin_uid():
+        raise HTTPException(status_code=404, detail="job پیدا نشد")
+    out = image_jobs.job_to_public(d)
+    if out["status"] == "done" and out["has_file"]:
+        out["file_url"] = f"/api/ai/image-jobs/{job_id}/file"
+    return out
+
+
+@router.get("/image-jobs")
+async def image_jobs_gallery_ep(user=Depends(get_current_user), page: int = 1, limit: int = 12):
+    """🖼 گالری شخصی تصویرهای ساخته‌شدهٔ کاربر (جدیدترین اول)."""
+    data = await image_jobs.list_user_jobs(user["id"], page=page, limit=limit)
+    for it in data.get("items", []):
+        if it["status"] == "done" and it["has_file"]:
+            it["file_url"] = f"/api/ai/image-jobs/{it['job_id']}/file"
+    return data
+
+
+@router.get("/image-jobs/{job_id}/file")
+async def image_job_file_ep(job_id: str, user=Depends(get_current_user)):
+    uid = user["id"]
+    got = await image_jobs.get_job_file_bytes(job_id, uid, is_admin=(uid == _admin_uid()))
+    if not got:
+        raise HTTPException(status_code=404, detail="فایل تصویر پیدا نشد")
+    data, mime = got
+    from fastapi.responses import Response as _Resp
+    return _Resp(
+        content=data,
+        media_type=mime,
+        headers={
+            "Cache-Control": "private, max-age=31536000, immutable",
+            "Content-Disposition": f'inline; filename="{job_id}"',
+        },
+    )
+
 
 
 # ══════════════════════════════════════════════════
