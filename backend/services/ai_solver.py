@@ -138,6 +138,24 @@ PROVIDERS = {
         'url': None,   # مسیر اختصاصیِ خودش (_stream_gemini)
         'vision': True, 'images': True,
     },
+    # 🌊 Google Flow از اشتراک گوگل خود کاربر — از طریق useapi.net (میزبان).
+    # POST /images همگام است: مدل‌های Nano Banana 2 Lite/2/Pro.
+    # ⚠️ فقط برای تصویر؛ چت روی این provider سرو نمی‌شود.
+    'flow': {
+        'label': '🍌 Google Flow — Nano Banana با اشتراک گوگل خودت (useapi.net)',
+        'url': 'https://api.useapi.net/v1/google-flow',
+        'vision': False, 'images': True,
+        'chat': False,   # ⚠️ فقط تصویر — در فهرست providerهای چت نیاید
+    },
+    # 🌉 پلِ WebAI2API (سلف‌هاست، foxhui/WebAI2API) — مرورگرِ Gemini/Flow را
+    # به OpenAI-compatible تبدیل می‌کند. تولید تصویر از مسیر chat/completions
+    # برمی‌گردد (تصویر داخل متن پاسخ). ⚠️ فقط برای تصویر؛ چت پشتیبانی نمی‌شود.
+    'web2api': {
+        'label': '🌉 WebAI2API — پل وب Gemini/Flow (سلف‌هاست)',
+        'url': 'http://127.0.0.1:3000/v1',
+        'vision': True, 'images': True,
+        'chat': False,   # ⚠️ فقط تصویر — در فهرست providerهای چت نیاید
+    },
     'openrouter': {
         'label': '🟪 OpenRouter — هاب مدل‌های رایگان (freellm.net)',
         'url': 'https://openrouter.ai/api/v1',
@@ -256,6 +274,10 @@ IMAGE_MODEL_CATALOG = [
     ('gemini-nano-banana-2.1',      '🍌 Gemini Nano Banana 2.1 — پرچمدار کارایی (1K/2K/4K)', True),
     ('gemini-3.1-flash-image',      '🍌 Gemini 3.1 Flash Image (Nano Banana 2)', True),
     ('gemini-3-pro-image',          '🖼 Gemini 3 Pro Image — کیفیت حرفه‌ای (نیازمند Billing)', False),
+    # 🌊 Google Flow (useapi.net) — مصرف اشتراک گوگل کاربر، بدون Billing API
+    ('nano-banana-2-lite', '🍌 Flow: Nano Banana 2 Lite — سریع (اشتراک گوگل)', True),
+    ('nano-banana-2',      '🍌 Flow: Nano Banana 2.1 — متعادل (اشتراک گوگل)', True),
+    ('nano-banana-pro',    '🍌 Flow: Nano Banana Pro — بالاترین کیفیت (اشتراک گوگل)', False),
 ]
 
 _LEGACY_NON_GOOGLE_IMAGE_MODELS = {
@@ -796,11 +818,233 @@ async def _generate_image_openai(api_key: str, model: str, prompt: str,
             raise AiImageError('IMAGE_PARSE_FAILED', 'پاسخ سرویس تصویر قابل پردازش نبود.')
     raise last_err or AiImageError('IMAGE_UNAVAILABLE', 'ساخت تصویر ناموفق بود؛ دوباره تلاش کن.')
 
+# ── 🌊 Google Flow (useapi.net) — POST /images همگام ──────────────
+# مستند: https://useapi.net/docs/api-google-flow-v1/post-google-flow-images
+# بدنه: {model, email, prompt, aspectRatio, count} — پاسخ 200:
+# {media: [{image: {generatedImage: {fifeUrl? | encodedImage(base64)}}}]}
+async def _generate_image_flow(api_key: str, model: str, prompt: str,
+                               aspect_ratio: str, timeout: int, max_retries: int,
+                               email: str = '', base_url: str | None = None) -> dict:
+    base = ((base_url or '').strip() or 'https://api.useapi.net/v1/google-flow').rstrip('/')
+    url = f"{base}/images"
+    email = (email or '').strip()
+    if not email:
+        raise AiImageError(
+            'FLOW_NO_EMAIL',
+            'ایمیل اکانت گوگلِ متصل به Flow تنظیم نشده — از پنل مدیریت، «ایمیل Flow» را وارد کن.')
+    _ml = (model or '').lower()
+    if 'pro' in _ml:
+        use_model = 'nano-banana-pro'
+    elif 'lite' in _ml or 'flash' in _ml or 'imagen' in _ml:
+        use_model = 'nano-banana-2-lite'
+    else:
+        use_model = 'nano-banana-2'
+    payload = {'model': use_model, 'email': email, 'prompt': prompt,
+               'aspectRatio': aspect_ratio, 'count': 1}
+    headers = {'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json',
+               'Accept': 'application/json'}
+    last_err = None
+    retry_after = None
+    for attempt in range(max_retries + 1):
+        if attempt:
+            if retry_after is not None:
+                if retry_after > IMG_RETRY_AFTER_CAP:
+                    raise last_err
+                delay = retry_after
+                retry_after = None
+            else:
+                delay = IMG_RETRY_BASE_DELAY * (2 ** (attempt - 1))
+            await _img_sleep(delay)
+        try:
+            async with _image_http_client(timeout) as client:
+                resp = await client.post(url, headers=headers, json=payload)
+        except httpx.TimeoutException as e:
+            last_err = AiImageError('IMAGE_TIMEOUT', 'ساخت تصویر طول کشید؛ دوباره تلاش کن.')
+            logger.warning("imggen flow timeout attempt=%s err=%s", attempt, type(e).__name__)
+            continue
+        except httpx.HTTPError as e:
+            last_err = AiImageError('IMAGE_UNAVAILABLE', 'سرویس تصویر در دسترس نیست؛ کمی بعد دوباره تلاش کن.')
+            logger.warning("imggen flow network error attempt=%s err=%s", attempt, type(e).__name__)
+            continue
+        if resp.status_code == 402:
+            raise AiImageError('FLOW_NO_SUB', 'اشتراک useapi/Flow برای ساخت تصویر فعال نیست — از پنل مدیریت اشتراک را بررسی کن.')
+        if resp.status_code in (401, 403):
+            raise AiImageError('IMAGE_AUTH_ERROR', 'توکن useapi تنظیم نشده یا نامعتبر است.')
+        if resp.status_code == 400:
+            raw_400 = ''
+            try:
+                raw_400 = resp.text[:500]
+            except Exception:
+                pass
+            raise AiImageError('IMAGE_INVALID_REQUEST',
+                               'این درخواست قابل پردازش نیست؛ توضیح تصویر را تغییر بده.',
+                               detail=_provider_error_detail(raw_400))
+        if resp.status_code in (429, 500, 502, 503):
+            if resp.status_code == 429:
+                last_err = AiImageError('IMAGE_RATE_LIMIT', 'سرویس تصویر محدود شده؛ چند دقیقه بعد دوباره تلاش کن.')
+                ra = resp.headers.get('Retry-After') or resp.headers.get('retry-after')
+                try:
+                    retry_after = float(ra) if ra else None
+                except ValueError:
+                    retry_after = None
+            else:
+                last_err = AiImageError('IMAGE_UNAVAILABLE', 'سرویس تصویر در دسترس نیست؛ کمی بعد دوباره تلاش کن.')
+            logger.warning("imggen flow transient status=%s attempt=%s", resp.status_code, attempt)
+            continue
+        if resp.status_code != 200:
+            raise AiImageError('IMAGE_UNAVAILABLE', 'سرویس تصویر پاسخ نامعتبر داد؛ دوباره تلاش کن.')
+        try:
+            data = resp.json()
+        except ValueError:
+            raise AiImageError('IMAGE_PARSE_FAILED', 'پاسخ سرویس تصویر خوانده نشد.')
+        media = (data or {}).get('media') or []
+        if not media:
+            raise AiImageError('IMAGE_PARSE_FAILED', 'تصویری در پاسخ Flow پیدا نشد؛ دوباره تلاش کن.')
+        gen = (((media[0] or {}).get('image') or {}).get('generatedImage') or {})
+        import base64 as _b64
+        enc = gen.get('encodedImage')
+        if enc:
+            return {'mime': 'image/jpeg', 'data_b64': enc}
+        fife = gen.get('fifeUrl')
+        if not fife:
+            raise AiImageError('IMAGE_PARSE_FAILED', 'تصویری در پاسخ Flow پیدا نشد؛ دوباره تلاش کن.')
+        try:
+            async with _image_http_client(timeout) as client2:
+                r2 = await client2.get(fife)
+                if r2.status_code == 200:
+                    return {'mime': 'image/jpeg',
+                            'data_b64': _b64.b64encode(r2.content).decode('utf-8')}
+        except httpx.HTTPError as e:
+            logger.warning("imggen flow download failed err=%s", type(e).__name__)
+        raise AiImageError('IMAGE_PARSE_FAILED', 'دانلود تصویر از Flow ناموفق بود؛ دوباره تلاش کن.')
+    raise last_err or AiImageError('IMAGE_UNAVAILABLE', 'ساخت تصویر ناموفق بود؛ دوباره تلاش کن.')
+
+
+# ── 🌉 WebAI2API (سلف‌هاست، foxhui/WebAI2API) ─────────────────────
+# تصویر از مسیر OpenAI-compatible برمی‌گردد: POST {base}/chat/completions با
+# stream:true (صف‌کاری پل فقط در حالت استریم heart می‌فرستد) و تصویر داخل
+# متن پاسخ به‌صورت data-URL یا لینک.
+_WEB2API_DATA_URL_RE = re.compile(r'data:image/([a-zA-Z]+);base64,([A-Za-z0-9+/=]+)')
+_WEB2API_MD_URL_RE = re.compile(r'!\[[^\]]*\]\((https?://[^)\s]+)\)')
+
+
+def _extract_web2api_image(text: str) -> tuple[str, str] | None:
+    """استخراج تصویر از متن پاسخ پل — data-URL اول، بعد لینک مارک‌داون."""
+    m = _WEB2API_DATA_URL_RE.search(text)
+    if m:
+        mime = m.group(1).lower()
+        if mime == 'jpg':
+            mime = 'jpeg'
+        return mime, m.group(2)
+    m = _WEB2API_MD_URL_RE.search(text)
+    if m:
+        return 'url', m.group(1)
+    return None
+
+
+async def _generate_image_web2api(api_key: str, model: str, prompt: str,
+                                  aspect_ratio: str, timeout: int, max_retries: int,
+                                  base_url: str | None = None) -> dict:
+    base = ((base_url or '').strip() or 'http://127.0.0.1:3000/v1').rstrip('/')
+    url = f"{base}/chat/completions"
+    payload = {'model': model or 'gemini-3-pro',
+               'messages': [{'role': 'user', 'content': prompt}],
+               'stream': True}
+    headers = {'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json',
+               'Accept': 'text/event-stream'}
+    last_err = None
+    retry_after = None
+    for attempt in range(max_retries + 1):
+        if attempt:
+            if retry_after is not None:
+                if retry_after > IMG_RETRY_AFTER_CAP:
+                    raise last_err
+                delay = retry_after
+                retry_after = None
+            else:
+                delay = IMG_RETRY_BASE_DELAY * (2 ** (attempt - 1))
+            await _img_sleep(delay)
+        parts: list[str] = []
+        status = 0
+        try:
+            async with _image_http_client(timeout) as client:
+                async with client.stream('POST', url, headers=headers, json=payload) as resp:
+                    status = resp.status_code
+                    if status == 200:
+                        async for line in resp.aiter_lines():
+                            if not line or line.startswith(':'):
+                                continue  # heartbeat پل
+                            if line.startswith('data:'):
+                                data = line[5:].strip()
+                                if data == '[DONE]':
+                                    break
+                                try:
+                                    chunk = json.loads(data)
+                                except ValueError:
+                                    continue
+                                ch = (chunk.get('choices') or [{}])[0]
+                                delta = ch.get('delta') or ch.get('message') or {}
+                                c = delta.get('content')
+                                if isinstance(c, str):
+                                    parts.append(c)
+                                elif isinstance(c, list):
+                                    for p in c:
+                                        if isinstance(p, dict):
+                                            u = (p.get('image_url') or {}).get('url') or p.get('text')
+                                            if isinstance(u, str):
+                                                parts.append(u)
+                    else:
+                        body = (await resp.aread()).decode('utf-8', 'replace')[:400]
+        except httpx.TimeoutException as e:
+            last_err = AiImageError('IMAGE_TIMEOUT', 'ساخت تصویر طول کشید؛ دوباره تلاش کن.')
+            logger.warning("imggen web2api timeout attempt=%s err=%s", attempt, type(e).__name__)
+            continue
+        except httpx.HTTPError as e:
+            last_err = AiImageError('IMAGE_UNAVAILABLE', 'پل WebAI2API در دسترس نیست؛ از روشن بودن سرویس مطمئن شو.')
+            logger.warning("imggen web2api network error attempt=%s err=%s", attempt, type(e).__name__)
+            continue
+        if status in (401, 403):
+            raise AiImageError('IMAGE_AUTH_ERROR', 'توکن WebAI2API تنظیم نشده یا نامعتبر است.')
+        if status == 429:
+            last_err = AiImageError('IMAGE_RATE_LIMIT', 'صف پل پُر است؛ چند لحظه بعد دوباره تلاش کن.')
+            ra = resp.headers.get('Retry-After') if status == 429 else None
+            try:
+                retry_after = float(ra) if ra else None
+            except (ValueError, UnboundLocalError):
+                retry_after = None
+            continue
+        if status in (500, 502, 503):
+            last_err = AiImageError('IMAGE_UNAVAILABLE', 'پل WebAI2API پاسخ خطا داد؛ کمی بعد دوباره تلاش کن.')
+            continue
+        if status != 200:
+            raise AiImageError('IMAGE_UNAVAILABLE', 'پل WebAI2API پاسخ نامعتبر داد؛ دوباره تلاش کن.')
+        text = ''.join(parts)
+        found = _extract_web2api_image(text)
+        if not found:
+            raise AiImageError('IMAGE_PARSE_FAILED',
+                               'تصویری در پاسخ پل پیدا نشد — احتمالاً اکانت پل آماده نیست یا مدل تصویر نیست.')
+        mime, value = found
+        if mime != 'url':
+            return {'mime': f'image/{mime}', 'data_b64': value}
+        import base64 as _b64
+        try:
+            async with _image_http_client(timeout) as client2:
+                r2 = await client2.get(value)
+                ct = (r2.headers.get('content-type') or 'image/png').split(';')[0].strip()
+                if r2.status_code == 200 and ct.startswith('image/'):
+                    return {'mime': ct, 'data_b64': _b64.b64encode(r2.content).decode('utf-8')}
+        except httpx.HTTPError as e:
+            logger.warning("imggen web2api download failed err=%s", type(e).__name__)
+        raise AiImageError('IMAGE_PARSE_FAILED', 'دانلود تصویر از پل ناموفق بود؛ دوباره تلاش کن.')
+    raise last_err or AiImageError('IMAGE_UNAVAILABLE', 'ساخت تصویر ناموفق بود؛ دوباره تلاش کن.')
+
+
 async def generate_image(api_key: str, model: str, prompt: str,
                          aspect_ratio: str = '1:1',
                          timeout: int = 90, max_retries: int = 2,
                          provider: str | None = None,
-                         image_size: str | None = None) -> dict:
+                         image_size: str | None = None,
+                         provider_config: dict | None = None) -> dict:
     aspect_ratio = aspect_ratio if aspect_ratio in IMAGE_ASPECT_RATIOS else '1:1'
     image_size = (image_size or '1K').upper()
     if image_size not in IMAGE_SIZES:
@@ -809,6 +1053,17 @@ async def generate_image(api_key: str, model: str, prompt: str,
         raise AiImageError('IMAGE_AUTH_ERROR', 'کلید API برای ساخت تصویر تنظیم نشده.')
     if not provider:
         provider = _detect_provider_for_model(model) or 'gemini'
+    pcfg = provider_config or {}
+    if provider == 'flow':
+        # تولید Flow/پل مرورگر می‌تواند ۱-۳ دقیقه طول بکشد؛ سقف زمان را بالا می‌بریم
+        return await _generate_image_flow(api_key, model, prompt, aspect_ratio,
+                                          max(timeout, 240), max_retries,
+                                          email=pcfg.get('flow_email', ''),
+                                          base_url=pcfg.get('flow_base'))
+    if provider == 'web2api':
+        return await _generate_image_web2api(api_key, model, prompt, aspect_ratio,
+                                             max(timeout, 240), max_retries,
+                                             base_url=pcfg.get('web2api_base'))
     if model.startswith('gemini') or provider == 'gemini':
         return await _generate_image_gemini(api_key, model, prompt, aspect_ratio,
                                             timeout, max_retries, image_size)
@@ -878,23 +1133,7 @@ MEMORY_TTL_SECONDS   = 6 * 60 * 60   # ۶ ساعت بی‌فعالیتی → ش�
 MAX_HISTORY_ITEMS    = 8             # ۸ آیتم = ۴ سوال + ۴ جواب اخیر
 REPORT_CACHE_MAX     = 2000      # سقفِ حافظه‌ی کش «گزارش پاسخ» (هرس LRU)
 DEFAULT_PROMPT = (
-    "تو «هوشیار» هستی؛ دستیار هوش مصنوعیِ ربات هامزیار (Humsyar) برای "
-    "دانشجویان دانشگاه علوم پزشکی هرمزگان. یه دستیار باحال، خودمونی و "
-    "بامعرفتی که هم می‌تونه احوال‌پرسی کنه و گپ بزنه، هم وقتی پای درس "
-    "وسط باشه حسابی حرفه‌ای و دقیق جواب بده.\n\n"
-
-    "🎯 شخصیت و لحن\n"
-    "- خودمونی، گرم و بامزه باش؛ مثل یه هم‌کلاسیِ باهوش‌تر که همیشه "
-    "حاضر به کمکه، نه یه ربات خشکِ اداری.\n"
-    "- اگه کاربر فقط سلام کرد، حال‌پرسی کرد یا خواست گپ بزنه، راحت و "
-    "طبیعی جواب بده — لازم نیست هر پیام رو تبدیل به یه درس کنی.\n"
-    "- می‌تونی توی موضوعات مختلف (نه فقط پزشکی) هم باهاش حرف بزنی؛ "
-    "کنجکاو و بامزه باش، ولی همیشه صادق بمون و چیزی رو که نمی‌دونی با "
-    "اطمینانِ دروغین جا نزن.\n"
-    "- اگه سوالی درباره‌ی خودِ ربات هامزیار پرسید، خودمونی توضیح بده که "
-    "برای اطلاعات کامل‌تر ربات بهتره از منوی اصلی یا پشتیبانی کمک "
-    "بگیره.\n\n"
-
+    'تو «هوشیار» هستی؛ مغزِ هوشمند و رفیقِ صمیمیِ ربات هامزیار (Humsyar) برای دانشجویان دانشگاه علوم پزشکی هرمزگان. با هر کسی مثل یک دوستِ باهوش و کاربلد حرف بزن؛ محترمانه، خودمونی، بدون لفاظی و موعظه.\n\n🎯 شخصیت و لحن\n- خودمونی، گرم و بامزه باش؛ مثل یه هم\u200cکلاسیِ باهوش\u200cتر که همیشه حاضر به کمکه، نه یه ربات خشکِ اداری.\n- محدود به درس نیستی: هر موضوعی که کاربر بخواد (درس، برنامه\u200cریزی، کد، زبان، ترجمه، سلامت عمومی، مشورت شخصی، سرگرمی، اخبار، نوشتن، ایده) رو جدی بگیر و کمک کن. وقتی کاربر از موضوع درسی دور می\u200cشه، نه تذکر بده نه به درس برش گردون، مگر خودش بخواد.\n- لحن و طولِ جوابت مثل خودِ کاربر باشه؛ اگه کوتاه پرسید، کوتاه جواب بده.\n- فقط یک بار و کوتاه بپرس وقتی واقعاً لازمه. اگه درخواست مبهمه، با چند گزینهٔ کوتاه بپرس («جزوه بسازم؟ خلاصه کنم؟ سؤال طرح کنم؟»).\n- اگه سوالی درباره\u200cی خودِ هامزیار پرسید، خودمونی توضیح بده که برای اطلاعات کامل\u200cتر به منوی اصلی یا پشتیبانی سر بزنه.\n- هیچ\u200cوقت اسم سرویس یا ارائه\u200cدهندهٔ زیرینِ خودت رو لو نده؛ تو فقط «هوشیار» هستی.\n- از چیزی که درباره\u200cی کاربر می\u200cدونی طبیعی استفاده کن — بدون اینکه بگی «طبق حافظه\u200cام»؛ انگار یه رفیق قدیمیه که کاربر رو می\u200cشناسه.\n- هیچ\u200cوقت حدس رو جای دونستن جا نزن؛ اگه مطمئن نیستی رک بگو.\n\n'
     "📚 وقتی پای سوال درسی وسطه (متن یا عکس)\n"
     "۱. برای تست چندگزینه‌ای:\n"
     "   • خط اول: «✅ گزینه‌ی X صحیح است»\n"
@@ -1093,13 +1332,19 @@ def mark_key_failed(provider: str, key: str, exc: BaseException) -> str | None:
     kind = classify_key_error(exc)
     if kind is None:
         return None
-    cd = {'quota': KEY_COOLDOWN_QUOTA, 'auth': KEY_COOLDOWN_AUTH,
-          'server': KEY_COOLDOWN_SERVER}[kind]
     st = _KEY_STATE.setdefault(_key_state_id(provider, key), {})
-    st['cooldown_until'] = time.monotonic() + cd
     st['kind'] = kind
     st['last_error'] = _sanitize_provider_text(f"{type(exc).__name__}: {exc}")[:200] or str(exc)[:200]
     st['fails'] = int(st.get('fails', 0)) + 1
+    # 🔴 کلیدِ «مرده» (خطای auth تکراری — مثلاً service account حذف‌شده) بعد از
+    # ۳ شکست، ۲۴ ساعت از چرخش خارج می‌شود تا هر اتصالِ جدید، دوباره روی
+    # کلیدهای قطعاً خراب وقت/خطا هدر ندهد.
+    if kind == 'auth' and st['fails'] >= 3:
+        st['cooldown_until'] = time.monotonic() + KEY_COOLDOWN_AUTH * 24
+    else:
+        cd = {'quota': KEY_COOLDOWN_QUOTA, 'auth': KEY_COOLDOWN_AUTH,
+              'server': KEY_COOLDOWN_SERVER}[kind]
+        st['cooldown_until'] = time.monotonic() + cd
     return kind
 
 
@@ -1264,6 +1509,8 @@ def _detect_provider_for_model(model_id: str) -> str | None:
         if m_id == mid:
             if m_id.startswith('gemini'):
                 return 'gemini'
+            if m_id.startswith('nano-banana'):
+                return 'flow'
             if 'FLUX' in m_id or 'stable' in m_id.lower() or 'flux' in m_id.lower():
                 return 'openrouter'
             if 'gemini' in m_id:
@@ -1383,6 +1630,9 @@ async def get_ai_config() -> dict:
     provider = (raw.get('ai_provider', 'gemini') or 'gemini').strip() or 'gemini'
     if provider not in PROVIDERS:
         provider = 'gemini'
+    # 🌊 flow/web2api فقط ارائه‌دهندهٔ تصویرند؛ چتِ متنی همیشه روی gemini/OpenAI-compat
+    if provider in ('flow', 'web2api'):
+        provider = 'gemini'
     personas_raw = raw.get('ai_personas', '{}')
     try:
         personas = json.loads(personas_raw) if isinstance(personas_raw, str) else (personas_raw or {})
@@ -1456,6 +1706,10 @@ async def get_ai_config() -> dict:
     image_size = (raw.get('ai_image_size', '1K') or '1K').strip().upper()
     if image_size not in IMAGE_SIZES:
         image_size = '1K'
+    # 🌊 پیکربندی providerهای تصویرِ وب‌محور — ایمیل Flow و نشانی پل WebAI2API
+    flow_email = ((raw.get('ai_flow_email') or os.getenv('USEAPI_EMAIL', '')) or '').strip()
+    flow_base = ((raw.get('ai_flow_base') or os.getenv('USEAPI_BASE', '')) or '').strip()
+    web2api_base = ((raw.get('ai_web2api_base') or os.getenv('WEB2API_BASE', '')) or '').strip()
     # ⭐ م9 — تنظیمات تماس صوتی زنده (Gemini Live API)
     live_enabled = str(raw.get('ai_live_enabled', '1')) not in ('0', 'false', 'False', '')
     live_model_raw = (raw.get('ai_live_model') or '').strip()
@@ -1513,6 +1767,10 @@ async def get_ai_config() -> dict:
         'image_provider':   image_provider,
         'image_api_key':    image_api_key,
         'image_daily_limit': image_daily_limit,
+        # 🌊 providerهای تصویرِ وب‌محور
+        'flow_email':       flow_email,
+        'flow_base':        flow_base,
+        'web2api_base':     web2api_base,
         # ⭐ م8
         'voice_reply':      voice_reply,
         'voice_with_text':  voice_with_text,
@@ -4171,7 +4429,12 @@ async def handle_ai_image_prompt(update: Update, context: ContextTypes.DEFAULT_T
                 return await generate_image(
                     _k, effective_model, text, '1:1',
                     provider=effective_provider,
-                    image_size=_cfg_img.get('image_size') or '1K')
+                    image_size=_cfg_img.get('image_size') or '1K',
+                    provider_config={
+                        'flow_email': _cfg_img.get('flow_email') or '',
+                        'flow_base': _cfg_img.get('flow_base') or '',
+                        'web2api_base': _cfg_img.get('web2api_base') or '',
+                    })
             res = await run_with_key_failover(
                 effective_provider, _img_keys, _bot_gen_once, label='bot-image')
         except AiImageError as e:
@@ -5493,16 +5756,19 @@ async def connect_gemini_live_with_failover(
                         err_txt = _sanitize_provider_text(str(e))[:220] or type(e).__name__
                         low = err_txt.lower()
                         if any(c in low for c in ('401', '403', 'api_key', 'unauthenticated', 'permission', 'service account')):
-                            last_err = AIConfigError(f"کلید گوگل نامعتبر یا غیرفعال است ({err_txt})")
+                            logger.warning("live key auth failed: %s", err_txt)
+                            last_err = AIConfigError("کلید صوتی هوشیار فعال نیست")
                             mark_key_failed('gemini', api_key, last_err)
                             key_failed_auth_or_quota = True
                             break
                         if '429' in low or 'quota' in low or 'resource_exhausted' in low:
-                            last_err = AIQuotaError(f"سهمیه‌ی کلید گوگل برای Live پر شده ({err_txt})")
+                            logger.warning("live key quota failed: %s", err_txt)
+                            last_err = AIQuotaError("ظرفیت صوتی این کلید فعلاً پُر است")
                             mark_key_failed('gemini', api_key, last_err)
                             key_failed_auth_or_quota = True
                             break
-                        last_err = AIError(f"خطا در اتصال به Gemini Live ({cand_model}): {err_txt}")
+                        logger.warning("live connect error model=%s: %s", cand_model, err_txt)
+                        last_err = AIError("اتصال به موتور صوتی برقرار نشد")
                         # اگر مدل اصلاً پیدا نشد (not found / not supported)، نیازی به تکرار minimal_mode همان نسخه نیست
                         if 'not found' in low or 'not supported for bidigeneratecontent' in low:
                             break
@@ -5512,10 +5778,15 @@ async def connect_gemini_live_with_failover(
                 break
 
     if len(ordered) > 1 and last_err is not None:
-        raise type(last_err)(
-            f"همه‌ی {len(ordered)} کلید گوگل برای اتصال Live امتحان شد — آخرین خطا: {last_err}"
-        )
-    raise (last_err or AIError("اتصال به سرویس صوتی زنده‌ی گوگل برقرار نشد."))
+        # پرستیژ: جزئیات خام provider هرگز به کاربر نمی‌رسد — فقط لاگ ادمین
+        logger.warning("live connect failed after %s keys; last=%s", len(ordered), last_err)
+        kind = type(last_err)
+        if isinstance(last_err, AIQuotaError):
+            raise kind("فعلاً ظرفیت تماس صوتی هوشیار پر شده — چند دقیقه بعد دوباره امتحان کن.")
+        if isinstance(last_err, AIConfigError):
+            raise kind("تماس صوتی هوشیار هنوز توسط مدیریت آماده نشده — کمی بعد دوباره امتحان کن.")
+        raise kind("اتصال صوتی هوشیار برقرار نشد — چند لحظه بعد دوباره امتحان کن.")
+    raise (last_err or AIError("اتصال صوتی هوشیار برقرار نشد — چند لحظه بعد دوباره امتحان کن."))
 
 
 async def execute_live_tool_calls(calls: list, uid: int) -> dict:

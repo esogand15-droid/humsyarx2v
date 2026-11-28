@@ -6923,12 +6923,18 @@ class WaAiConfigUpdate(BaseModel):
 
 
 class WaAiImageConfigUpdate(BaseModel):
-    """⭐ م8.4 — ذخیره مستقیم تنظیمات ساخت تصویر هوشیار از تب تولید تصویر."""
+    """⭐ م8.4 — ذخیره مستقیم تنظیمات ساخت تصویر هوشیار از تب تولید تصویر.
+    🌊 providerهای تصویرِ وب‌محور: gemini (کلید AI Studio) / flow (useapi.net)
+    / web2api (پل سلف‌هاست) — با پیکربندی اختصاصی هرکدام."""
     model_config = ConfigDict(extra="forbid")
     image_enabled: Optional[bool] = None
     image_model: Optional[str] = Field(default=None, max_length=150)
     image_daily_limit: Optional[int] = Field(default=None, ge=0, le=500)
     image_size: Optional[str] = None
+    image_provider: Optional[str] = Field(default=None, max_length=24)
+    flow_email: Optional[str] = Field(default=None, max_length=200)
+    flow_base: Optional[str] = Field(default=None, max_length=300)
+    web2api_base: Optional[str] = Field(default=None, max_length=300)
 
 
 class WaAiLiveConfigUpdate(BaseModel):
@@ -7177,16 +7183,17 @@ async def wa_ai_image_models(refresh: bool = Query(False),
     listing = await list_image_models(provider, refresh=refresh)
     raw_models = list(listing.get("models") or [])
     by_id = {m.get("id"): dict(m) for m in raw_models if m.get("id") and "/" not in m.get("id", "")}
-    # تضمین حضور مدل‌های اصلی کاتالوگ گوگل (مثل gemini-3.1-flash-lite-image) با برچسب فارسی کامل
+    # تضمین حضور مدل‌های اصلی کاتالوگ گوگل + مدل‌های Flow (nano-banana) با برچسب فارسی کامل
     ordered_raw = []
     for mid, label, is_free in IMAGE_MODEL_CATALOG:
-        if not mid.startswith("gemini"):
+        if not (mid.startswith("gemini") or mid.startswith("nano-banana")):
             continue
         existing = by_id.pop(mid, None)
         ordered_raw.append({
             "id": mid,
             "label": label,
             "free": bool(is_free or (existing and existing.get("free"))),
+            "provider": "flow" if mid.startswith("nano-banana") else "gemini",
         })
     for mid, m in by_id.items():
         if mid.startswith("gemini"):
@@ -7204,6 +7211,9 @@ async def wa_ai_image_models(refresh: bool = Query(False),
         "image_enabled": bool(cfg.get("image_enabled", True)),
         "image_daily_limit": int(cfg.get("image_daily_limit") if cfg.get("image_daily_limit") is not None else 5),
         "image_size": cfg.get("image_size") or "1K",
+        "image_provider": cfg.get("image_provider") or "gemini",
+        "flow_email": cfg.get("flow_email") or "",
+        "web2api_base": cfg.get("web2api_base") or "",
     }
 
 
@@ -7213,12 +7223,31 @@ async def wa_ai_image_config_update(body: WaAiImageConfigUpdate,
     """⭐ م8.4 — ذخیره مستقیم پیکربندی ساخت تصویر هوشیار (مدل، وضعیت، سقف روزانه، اندازه)."""
     if body.image_enabled is not None:
         await ai_admin_api.set_ai_setting("image_enabled", "1" if body.image_enabled else "0")
+    provider = (body.image_provider or "").strip()
+    if provider and provider not in ("gemini", "flow", "web2api"):
+        raise HTTPException(422, "provider تصویر معتبر نیست (gemini / flow / web2api)")
     if body.image_model is not None and body.image_model.strip():
         mid = body.image_model.strip()
-        if "/" in mid or not (mid.startswith("gemini") or mid.startswith("imagen")):
-            raise HTTPException(422, "فقط مدل‌های تصویر گوگل (Gemini) مجاز هستند")
+        is_google = mid.startswith("gemini") or mid.startswith("imagen")
+        is_flow = mid.startswith("nano-banana")
+        if provider == "flow" and not is_flow:
+            raise HTTPException(422, "مدل‌های Flow باید با nano-banana شروع شوند")
+        if provider == "web2api":
+            # پل web2api مدل‌های اکانت پل را سرو می‌کند — فقط فرمت سالم بررسی می‌شود
+            if "/" in mid:
+                raise HTTPException(422, "شناسه مدل معتبر نیست")
+        if not provider and not is_google and not is_flow:
+            raise HTTPException(422, "فقط مدل‌های گوگل (Gemini/nano-banana) مجاز هستند")
         await ai_admin_api.set_ai_setting("image_model", mid)
-        await ai_admin_api.set_ai_setting("image_provider", "gemini")
+        await ai_admin_api.set_ai_setting("image_provider", provider or ("flow" if is_flow else "gemini"))
+    if provider:
+        await ai_admin_api.set_ai_setting("image_provider", provider)
+    if body.flow_email is not None:
+        await ai_admin_api.set_ai_setting("flow_email", body.flow_email.strip())
+    if body.flow_base is not None:
+        await ai_admin_api.set_ai_setting("flow_base", body.flow_base.strip())
+    if body.web2api_base is not None:
+        await ai_admin_api.set_ai_setting("web2api_base", body.web2api_base.strip())
     if body.image_daily_limit is not None:
         await ai_admin_api.set_ai_setting("image_daily_limit", str(max(0, min(500, int(body.image_daily_limit)))))
     if body.image_size is not None and body.image_size in IMAGE_SIZES:
@@ -7241,8 +7270,10 @@ async def wa_ai_image_config_update(body: WaAiImageConfigUpdate,
     return {
         "ok": True,
         "image_enabled": bool(cfg.get("image_enabled", True)),
-        "image_provider": "gemini",
+        "image_provider": cfg.get("image_provider") or "gemini",
         "image_model": cfg.get("image_model") or DEFAULT_IMAGE_MODEL,
+        "flow_email": cfg.get("flow_email") or "",
+        "web2api_base": cfg.get("web2api_base") or "",
         "image_daily_limit": int(cfg.get("image_daily_limit") if cfg.get("image_daily_limit") is not None else 5),
         "image_size": cfg.get("image_size") or "1K",
     }
@@ -7260,23 +7291,30 @@ async def wa_ai_image_generate(body: WaAiImageGenerate,
     if size not in IMAGE_SIZES:
         size = "1K"
     cfg = await ai_admin_api.get_ai_config()
-    provider = "gemini"
+    provider = cfg.get("image_provider") or "gemini"
     model = (body.model or "").strip() or cfg.get("image_model") or DEFAULT_IMAGE_MODEL
-    if "/" in model or not (model.startswith("gemini") or model.startswith("imagen")):
+    if provider == "gemini" and ("/" in model or not (model.startswith("gemini") or model.startswith("imagen"))):
         model = DEFAULT_IMAGE_MODEL
     vault_multi = cfg.get("vault_multi") or {}
-    keys = (vault_multi.get("gemini")
+    keys = (vault_multi.get(provider)
             or cfg.get("image_api_key_list")
             or ([cfg.get("image_api_key")] if cfg.get("image_api_key") else []))
     if not model:
         raise HTTPException(422, "مدل تصویر انتخاب نشده است")
     if not keys:
-        raise HTTPException(503, "کلید API گوگل (Gemini) برای ساخت تصویر تنظیم نشده است")
+        raise HTTPException(503, f"کلید ارائه‌دهندهٔ «{provider}» برای ساخت تصویر تنظیم نشده است — از بخش کلیدها وارد کن")
+    if provider == "flow" and not (cfg.get("flow_email") or "").strip():
+        raise HTTPException(503, "ایمیل اکانت گوگلِ متصل به Flow تنظیم نشده است")
     started = time.perf_counter()
 
     async def _gen_once(api_key: str) -> dict:
         return await generate_image(api_key, model, prompt, aspect,
-                                    provider=provider, image_size=size)
+                                    provider=provider, image_size=size,
+                                    provider_config={
+                                        'flow_email': cfg.get('flow_email') or '',
+                                        'flow_base': cfg.get('flow_base') or '',
+                                        'web2api_base': cfg.get('web2api_base') or '',
+                                    })
 
     try:
         res = await run_with_key_failover(provider, keys, _gen_once, label="panel-image")

@@ -945,6 +945,8 @@ async def status(
             "image": provider in {
                 "gemini",
                 "openrouter",
+                "flow",
+                "web2api",
             },
             "pdf": provider == "gemini",
             "audio": provider == "gemini",
@@ -2116,7 +2118,12 @@ async def generate_image_ep(body: ImageGenBody,
                 return await generate_image(
                     api_key, effective_model, prompt,
                     aspect_ratio, provider=effective_provider,
-                    image_size=_img_size)
+                    image_size=_img_size,
+                    provider_config={
+                        'flow_email': config.get('flow_email') or '',
+                        'flow_base': config.get('flow_base') or '',
+                        'web2api_base': config.get('web2api_base') or '',
+                    })
             res = await run_with_key_failover(
                 effective_provider,
                 config.get("image_api_key_list") or [effective_key],

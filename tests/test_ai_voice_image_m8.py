@@ -696,6 +696,10 @@ class M84GoogleImageFixTests(unittest.TestCase):
         self.assertIn('gemini-2.5-flash-image', ids)
         self.assertIn('gemini-nano-banana-2.1', ids)
         for mid in ids:
+            # 🌊 مدل‌های Google Flow (nano-banana) از مسیر useapi با همان اشتراک گوگل کاربر می‌روند
+            if mid.startswith('nano-banana'):
+                self.assertNotIn('/', mid)
+                continue
             self.assertTrue(mid.startswith('gemini'), f'Non-Google model in catalog: {mid}')
             self.assertNotIn('/', mid)
 

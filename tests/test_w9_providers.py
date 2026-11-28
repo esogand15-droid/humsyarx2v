@@ -56,6 +56,9 @@ class CatalogConsistencyTests(unittest.TestCase):
 
     def test_every_provider_has_models_and_default(self):
         for pid in self.asv.PROVIDERS:
+            # 🌊 providerهای فقط-تصویر (flow/web2api) کاتالوگ چت ندارند
+            if self.asv.PROVIDERS[pid].get('chat') is False:
+                continue
             self.assertTrue(
                 self.asv.MODEL_CATALOG.get(pid),
                 f"provider {pid} مدل کاتالوگ ندارد")
@@ -70,6 +73,9 @@ class CatalogConsistencyTests(unittest.TestCase):
         for pid, meta in self.asv.PROVIDERS.items():
             if pid == "gemini":
                 self.assertIsNone(meta["url"])
+            elif meta.get('chat') is False and meta['url'].startswith('http://127.0.0.1'):
+                # پل سلف‌هاست روی همین سیستم — http محلی مجاز است
+                pass
             else:
                 self.assertTrue(meta["url"].startswith("https://"),
                                 f"{pid} url نامعتبر")
