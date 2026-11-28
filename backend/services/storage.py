@@ -160,22 +160,25 @@ class LocalStorageDriver(StorageDriver):
             raise ValueError("page_num must be a non-negative integer")
         return self.cache_dir / f"{safe_id}_p{page_num}.webp"
 
-    async def save_original(self, file_id: str, data: bytes) -> str:
-        target = self._original_path(file_id)
-        target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False, prefix=".tmp_", suffix=".tmp") as tmp:
+    @staticmethod
+    def _atomic_write(target: Path, data: bytes, fsync: bool = False) -> str:
+        """نوشتن اتمیک خارج از event loop — tmp + replace؛ fsync فقط در صورت صراحت."""
+        import tempfile as _tempfile
+        import os as _os
+        with _tempfile.NamedTemporaryFile(dir=target.parent, delete=False, prefix=".tmp_", suffix=".tmp") as tmp:
             tmp.write(data)
             tmp.flush()
-            os.fsync(tmp.fileno())
+            if fsync:
+                _os.fsync(tmp.fileno())
             tmp_path = Path(tmp.name)
         try:
             try:
-                os.chmod(tmp_path, 0o600)
+                _os.chmod(tmp_path, 0o600)
             except Exception:
                 pass
-            os.replace(tmp_path, target)
+            _os.replace(tmp_path, target)
             try:
-                os.chmod(target, 0o600)
+                _os.chmod(target, 0o600)
             except Exception:
                 pass
         except Exception:
@@ -187,6 +190,13 @@ class LocalStorageDriver(StorageDriver):
             raise
         return str(target)
 
+    async def save_original(self, file_id: str, data: bytes) -> str:
+        # 🔴 perf-P1: نوشتن چند-مگابایتی + fsync روی event loop همهٔ کاربران را
+        # هنگام اولین باز شدن جزوه متوقف می‌کرد — کل عملیات به thread رفت.
+        target = self._original_path(file_id)
+        await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True, mode=0o700)
+        return await asyncio.to_thread(self._atomic_write, target, data, fsync=True)
+
     async def get_original(self, file_id: str) -> Optional[bytes]:
         target = self._original_path(file_id)
         if not target.is_file():
@@ -194,7 +204,8 @@ class LocalStorageDriver(StorageDriver):
         async with self._read_lock:
             self._active_reads.add(target)
         try:
-            return target.read_bytes()
+            # خواندن تا ۲۰MB — خارج از event loop تا صفحهٔ اول یک کاربر بقیه را قفل نکند
+            return await asyncio.to_thread(target.read_bytes)
         finally:
             async with self._read_lock:
                 self._active_reads.discard(target)
@@ -204,30 +215,9 @@ class LocalStorageDriver(StorageDriver):
 
     async def save_cached_page(self, file_id: str, page_num: int, data: bytes) -> str:
         target = self._page_path(file_id, page_num)
-        target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False, prefix=".tmp_", suffix=".tmp") as tmp:
-            tmp.write(data)
-            tmp.flush()
-            os.fsync(tmp.fileno())
-            tmp_path = Path(tmp.name)
-        try:
-            try:
-                os.chmod(tmp_path, 0o600)
-            except Exception:
-                pass
-            os.replace(tmp_path, target)
-            try:
-                os.chmod(target, 0o600)
-            except Exception:
-                pass
-        except Exception:
-            if tmp_path.exists():
-                try:
-                    tmp_path.unlink()
-                except Exception:
-                    pass
-            raise
-        return str(target)
+        await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True, mode=0o700)
+        # کش صفحه: بدون fsync — از دست رفتن یک صفحهٔ کش‌شده فقط رندر مجدد می‌خواهد
+        return await asyncio.to_thread(self._atomic_write, target, data)
 
     async def get_cached_page(self, file_id: str, page_num: int) -> Optional[bytes]:
         target = self._page_path(file_id, page_num)

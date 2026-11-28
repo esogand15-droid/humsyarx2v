@@ -80,41 +80,56 @@ async def lifespan(app: FastAPI):
         from backend.services.http_client import get_shared_client
         await get_shared_client()
     except Exception: pass
-    # 🌊 W3 — migrations قبل از هر چیز
+    # 🌊 W3 — migrations + indexes.
+    # 🔴 perf-P1: قبلاً با wait_for(2.0) اجرا می‌شد — ساخت ~۱۷۰ ایندکس در
+    # دیپلوی واقعی خیلی بیشتر از ۲ ثانیه طول می‌کشد؛ work وسط‌راه cancel و
+    # هیچ‌وقت retry نمی‌شد (ایندکس/یونیک غیبی!). حالا: سقف سخاوتمندانه و
+    # تلاش مجدد به‌صورت background task بدون بلاک‌کردن بالا آمدن سرور.
+    async def _bootstrap_deferred() -> None:
+        try:
+            from backend.database.migrations import run_migrations
+            await asyncio.wait_for(run_migrations(db), timeout=120.0)
+            _BOOTSTRAP_STATE.setdefault("steps", {})["migrations"] = {"ok": True}
+        except Exception as _e:
+            _BOOTSTRAP_STATE.setdefault("steps", {})["migrations"] = {"ok": False, "error": str(_e)}
+        try:
+            shared, question_indexes = await asyncio.wait_for(
+                asyncio.gather(
+                    db.bootstrap_shared(),
+                    questions.ensure_indexes(),
+                    return_exceptions=True,
+                ),
+                timeout=180.0,
+            )
+        except (asyncio.TimeoutError, Exception) as _boot_err:
+            shared = _boot_err
+            question_indexes = _boot_err
+        if isinstance(shared, BaseException):
+            _BOOTSTRAP_STATE.update({"ready": False, "error": f"{type(shared).__name__}: {shared}"})
+        else:
+            _BOOTSTRAP_STATE.update(shared)
+        if isinstance(question_indexes, BaseException):
+            _BOOTSTRAP_STATE["ready"] = False
+            _BOOTSTRAP_STATE.setdefault("steps", {})["question_indexes"] = {
+                "ok": False, "error": f"{type(question_indexes).__name__}: {question_indexes}"
+            }
+        else:
+            _BOOTSTRAP_STATE.setdefault("steps", {})["question_indexes"] = {"ok": True}
+
+    # اول یک تلاش کوتاه درجا (deployهای تکراری: ایندکس‌ها موجودند و فوری تمام می‌شود)
     try:
-        from backend.database.migrations import run_migrations
-        await asyncio.wait_for(run_migrations(db), timeout=2.0)
-    except Exception as _e:
-        _BOOTSTRAP_STATE.setdefault("steps", {})["migrations"] = {"ok": False, "error": str(_e)}
-    try:
-        shared, question_indexes = await asyncio.wait_for(
-            asyncio.gather(
-                db.bootstrap_shared(),
-                questions.ensure_indexes(),
-                return_exceptions=True,
-            ),
-            timeout=2.0,
-        )
-    except (asyncio.TimeoutError, Exception) as _boot_err:
-        shared = _boot_err
-        question_indexes = _boot_err
+        await asyncio.wait_for(_bootstrap_deferred(), timeout=8.0)
+    except (asyncio.TimeoutError, Exception):
+        # دیپلوی سنگین: ادامه در پس‌زمینه — سرور بلافاصله سرو می‌کند
+        _BOOTSTRAP_STATE["ready"] = False
+        _BOOTSTRAP_STATE["background_bootstrap"] = True
+        _bootstrap_task = asyncio.create_task(_bootstrap_deferred())
     # 🔴 FIX-R1 (مورد ۲) — بستن اجراهای اعلانیِ «running» مانده از
     # پروسه‌های قبلی؛ idempotent.
     try:
         await asyncio.wait_for(db.notif_runs_close_stale(max_age_hours=2), timeout=1.0)
     except Exception:
         pass
-    if isinstance(shared, BaseException):
-        _BOOTSTRAP_STATE.update({"ready": False, "error": f"{type(shared).__name__}: {shared}"})
-    else:
-        _BOOTSTRAP_STATE.update(shared)
-    if isinstance(question_indexes, BaseException):
-        _BOOTSTRAP_STATE["ready"] = False
-        _BOOTSTRAP_STATE.setdefault("steps", {})["question_indexes"] = {
-            "ok": False, "error": f"{type(question_indexes).__name__}: {question_indexes}"
-        }
-    else:
-        _BOOTSTRAP_STATE.setdefault("steps", {})["question_indexes"] = {"ok": True}
 
     # 📥 URL-Import — §82: jobهای نیمه‌کاره‌ی پیش از restart علامت‌گذاری
     try:
