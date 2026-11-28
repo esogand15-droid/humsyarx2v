@@ -496,6 +496,7 @@ export const ai = {
 
   imageJobFileUrl: (jobId: string) => `/api/ai/image-jobs/${encodeURIComponent(jobId)}/file`,
 
+
   liveConfig: () =>
     apiCall<{
       enabled: boolean;
@@ -570,3 +571,58 @@ export const lectureApi = {
   pdfUrl: (id: string, inline = false) =>
     `/api/web/lecture/jobs/${encodeURIComponent(id)}/pdf${inline ? '?inline=1' : ''}`,
 };
+
+/* ── 🧠 پل تصویرساز در چتِ عادی (هم‌تراز با بک‌اندِ bot؛ پیش‌درآمد فاز ۵) ──
+   تشخیصِ محافظه‌کارانه: اسمِ تصویر + فعلِ ساخت باید کنار هم باشند؛
+   درِ شک = پاسخِ متنیِ عادی هوشیار. (هم‌ارزِ Python: ai_solver._IMG_*) */
+const IMG_VERB = '(?:بسازیم|بسازید|بسازم|بسازی|بساز|بکشید|بکشم|بکشی|بکش|بزنیم|بزنید|بزنم|بزنی|بزن|بده|بدید|بدیم|بدن|سازم|سازی|سازیم|سازید|(?:تولید|درست|ایجاد)\\s*(?:کنیم|کنید|کنم|کنی|کن))';
+const IMG_NOUN = '(?:عکس|تصویر|لوگو|پوستر|نقاشی|آواتار|تصویرسازی)';
+// شناسهٔ اضافه/ضمیر چسبیده به اسم: «لوگویِ …»، «عکسشو»، «تصویرهای …»
+const IMG_NOUN_X = IMG_NOUN + '(?:\\u200c?(?:های|ها|یی|یم|ید|ون|مو|شو|تو|ی|ش|م|ت))?';
+const GAP = '[\\p{L}\\p{N}\\s\\u200c]'; // نیم‌فاصله جزء واژهٔ فارسی است
+const SEP = '[\\s\\u200c]+'; // بین اسم و فعل دست‌کم یک فاصله («تصویرسازی» اسمِ واحد است)
+const WB = '(?<![\\p{L}\\p{N}\\u200c])'; // فعل از ابتدای واژه شروع شود
+const IMG_INTENT_RE = new RegExp(
+  IMG_NOUN_X + SEP + GAP + '{0,40}?' + WB + IMG_VERB +
+  '|' + WB + IMG_VERB + SEP + GAP + '{0,25}?(?:یه\\s+|یک\\s+)?' + IMG_NOUN_X +
+  '|تصویرسازی\\s*(?:کنیم|کنید|کنم|کنی|کن)' +
+  '|(?:draw|generate|create|make|design|paint)\\s+(?:me\\s+)?(?:an?\\s+|the\\s+)?(?:image|picture|photo|logo|poster|artwork|illustration)',
+  'iu',
+);
+// «عکس سلول رو می‌تونی توضیح بدی؟» — فعلِ «بده» اینجا درخواستِ توضیح است، نه ساختِ تصویر
+const IMG_EXPLAIN_RE = /توضیح|شرح|جواب|بگو|منبع|لینک|فایل|اسلاید|فرستاد|آپلود|پیوست|معنی|چیه|چیست/i;
+const IMG_MODAL_RE = new RegExp(
+  '(?:(?:نمی|می|ن|ب)?[\\s\\u200c]*(?:خوام|خواهم|خوای|خواهی|تونی|توانی|تونید|کنم|کنی|شه|شی)(?![\\p{L}\\p{N}\\u200c])' +
+  '|می[\\s\\u200c]*(?=[\\s.,!?؟]|$)' +
+  '|(?<![\\p{L}\\p{N}\\u200c])(?:لطفاً?|خب|حالا|بذار|برام|برای\\s*من|اصلاً)(?![\\p{L}\\p{N}\\u200c]))',
+  'giu',
+);
+const IMG_PREP_RE = /^(?:for|of|about|از|برای|درباره)\b/i;
+const EDGE_PUNCT = /^[\s.،,؛:!؟«»"']+|[\s.،,؛:!؟«»"']+$/g;
+
+export function detectImageIntent(text: string): boolean {
+  if (!text || text.length > 600) return false;
+  const m = IMG_INTENT_RE.exec(text);
+  return !!m && !IMG_EXPLAIN_RE.test(m[0]);
+}
+
+export function extractImagePrompt(text: string): string {
+  const raw = (text || '').trim();
+  let t = raw.replace(
+    /^\s*(?:please\s+)?(?:can you\s+|could you\s+|can u\s+)?(?:draw|generate|create|make|design|paint)\s+(?:me\s+)?(?:an?\s+|the\s+)?(?:image|picture|photo|artwork|logo|poster|illustration)?\s*(?:of\s+|showing\s+)?/i,
+    ' ',
+  );
+  t = t.replace(new RegExp(IMG_VERB, 'gu'), ' ');
+  t = t.replace(IMG_MODAL_RE, ' ');
+  t = t.replace(/\s{2,}/g, ' ');
+  const subj = t.match(/(?:از|درباره(?:ٔ|ه)?|در\s*مورد|موضوع|با\s*موضوع)\s+([\s\S]+)$/);
+  const subject = subj ? subj[1].replace(EDGE_PUNCT, '') : '';
+  if (subject.trim().length >= 3 && !IMG_PREP_RE.test(subject.trim())) return subject.trim();
+  t = t.replace(new RegExp('(?:یه\\s+|یک\\s+)' + IMG_NOUN, 'gu'), ' ');
+  // اسمِ تصویرِ ابتدای جمله فقط وقتی جدا است (تا «لوگویِ …» خراب نشود)
+  t = t.replace(new RegExp('^\\s*' + IMG_NOUN + '(?=\\s|$)\\s*(?:از|برای)?\\s*'), ' ');
+  t = t.replace(/\s{2,}/g, ' ').replace(EDGE_PUNCT, '');
+  // باقی‌مانده فقط حرفِ اضافه است («for my club») ⇒ کلِ جملهٔ اصلی پرامپت بهتری است
+  if (t && IMG_PREP_RE.test(t)) return raw;
+  return t;
+}

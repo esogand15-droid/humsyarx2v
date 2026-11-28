@@ -112,6 +112,10 @@ function AiImageStudio({ cfg, me, onSaved }) {
   const [botModel, setBotModel] = useState('gemini-3.1-flash-lite-image');
   const [botLimit, setBotLimit] = useState(5);
   const [botSize, setBotSize] = useState('1K');
+  const [botProvider, setBotProvider] = useState('gemini');  // gemini | flow | web2api
+  const [flowEmail, setFlowEmail] = useState('');
+  const [flowBase, setFlowBase] = useState('');
+  const [web2apiBase, setWeb2apiBase] = useState('');
   const [savingCfg, setSavingCfg] = useState(false);
 
   const loadModels = async (refresh = false) => {
@@ -126,6 +130,10 @@ function AiImageStudio({ cfg, me, onSaved }) {
       setBotEnabled(r.image_enabled !== undefined ? !!r.image_enabled : (cfg?.image_enabled !== false));
       setBotLimit(r.image_daily_limit ?? cfg?.image_daily_limit ?? 5);
       setBotSize(r.image_size || cfg?.image_size || '1K');
+      setBotProvider(r.image_provider || 'gemini');
+      setFlowEmail(r.flow_email || '');
+      setFlowBase(r.flow_base || '');
+      setWeb2apiBase(r.web2api_base || '');
       if (!model) {
         const hasActive = list.some(x => x.id === activeMod);
         setModel(hasActive ? activeMod : (list[0]?.id || activeMod));
@@ -133,6 +141,17 @@ function AiImageStudio({ cfg, me, onSaved }) {
     } catch (e) { setErr(errText(e)); }
   };
   useEffect(() => { loadModels(false); }, []);
+
+  // تغییر provider — مدلِ پیش‌فرضِ همان provider پیشنهاد می‌شود
+  const switchProvider = (p) => {
+    setBotProvider(p);
+    if (p === 'flow') setBotModel('nano-banana-2-lite');
+    else if (p === 'web2api') setBotModel('google_flow/gemini-2.5-flash-image-preview');
+    else {
+      const firstGemini = (models || []).find(m => m.id.startsWith('gemini'));
+      setBotModel(firstGemini?.id || 'gemini-3.1-flash-lite-image');
+    }
+  };
 
   const saveBotImageConfig = async (overrideModel) => {
     const targetModel = typeof overrideModel === 'string' && overrideModel ? overrideModel : botModel;
@@ -143,11 +162,16 @@ function AiImageStudio({ cfg, me, onSaved }) {
         image_model: targetModel,
         image_daily_limit: Number(botLimit) || 0,
         image_size: botSize || '1K',
+        image_provider: botProvider,
+        flow_email: (flowEmail || '').trim(),
+        flow_base: (flowBase || '').trim(),
+        web2api_base: (web2apiBase || '').trim(),
       });
       setBotModel(r.image_model);
       setModel(r.image_model);
-      setMeta(x => ({ ...(x || {}), current_model: r.image_model, image_enabled: r.image_enabled, image_daily_limit: r.image_daily_limit, image_size: r.image_size }));
-      toast(`مدل تصویر هوشیار روی «${r.image_model}» ذخیره شد ✅`);
+      if (r.image_provider) setBotProvider(r.image_provider);
+      setMeta(x => ({ ...(x || {}), current_model: r.image_model, image_enabled: r.image_enabled, image_daily_limit: r.image_daily_limit, image_size: r.image_size, image_provider: r.image_provider }));
+      toast(`پیکربندی تصویر هوشیار ذخیره شد ✅ (${r.image_provider || botProvider} · ${r.image_model})`);
       onSaved && onSaved();
     } catch (e) { toast(errText(e), 'err'); }
     setSavingCfg(false);
@@ -199,11 +223,11 @@ function AiImageStudio({ cfg, me, onSaved }) {
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <b>⚙️ پیکربندی ساخت تصویر در هوشیار (ربات تلگرام و مینی‌اپ)</b>
           <B kind={botEnabled ? 'ok' : 'warn'}>
-            {botEnabled ? `فعال · مدل فعلی: ${activeBotModel}` : 'ساخت تصویر غیرفعال است'}
+            {botEnabled ? `فعال · ${botProvider} · مدل فعلی: ${activeBotModel}` : 'ساخت تصویر غیرفعال است'}
           </B>
         </div>
         <div className="muted" style={{ marginTop: 6, fontSize: 'var(--fs-caption)' }}>
-          مدل انتخاب‌شده در این بخش، مدلِ پیش‌فرض هوشیار برای ساخت تصویر کاربران در ربات و مینی‌اپ است (با استفاده از کلیدهای گوگل Gemini ثبت‌شده در بخش پیکربندی).
+          provider تصویر را انتخاب کن: 🧠 گوگل Gemini (کلید AI Studio) · 🌊 Flow از useapi.net (اکانت Google AI تو؛ ساخت عکس کردیت Flow مصرف نمی‌کند) · 🌉 WebAI2API (پل سلف‌هاست روی سرور خودت).
         </div>
         <div className="grid g2" style={{ gap: 10, marginTop: 12 }}>
           <label className="fld">
@@ -214,28 +238,73 @@ function AiImageStudio({ cfg, me, onSaved }) {
             </div>
           </label>
           <label className="fld">
-            <span>مدل ساخت تصویر هوشیار (گوگل Gemini)</span>
-            <select className="inp" style={{ direction: 'ltr' }} value={botModel} onChange={e => setBotModel(e.target.value)}>
-              {(models || [{ id: 'gemini-3.1-flash-lite-image', label: '⚡ gemini-3.1-flash-lite-image' }]).map(m => (
-                <option key={m.id} value={m.id}>
-                  {m.health_ok === true ? '🟢 ' : m.health_ok === false ? '🔴 ' : ''}{m.id}{m.free ? ' [رایگان]' : ''}
-                </option>
-              ))}
+            <span>provider ساخت تصویر</span>
+            <select className="inp" value={botProvider} onChange={e => switchProvider(e.target.value)}>
+              <option value="gemini">🧠 گوگل Gemini — کلید AI Studio</option>
+              <option value="flow">🌊 Google Flow — useapi.net</option>
+              <option value="web2api">🌉 WebAI2API — پل سلف‌هاست</option>
             </select>
           </label>
+          {botProvider === 'web2api' ? (
+            <label className="fld">
+              <span>شناسه مدل تصویر روی پل (مثل google_flow/gemini-2.5-flash-image-preview — فهرست: GET /v1/models پل)</span>
+              <input className="inp" style={{ direction: 'ltr' }} value={botModel} onChange={e => setBotModel(e.target.value)} placeholder="google_flow/gemini-2.5-flash-image-preview" />
+            </label>
+          ) : (
+            <label className="fld">
+              <span>مدل ساخت تصویر هوشیار {botProvider === 'flow' ? '(مدل‌های Flow — نانو بنانا)' : '(گوگل Gemini)'}</span>
+              <select className="inp" style={{ direction: 'ltr' }} value={botModel} onChange={e => setBotModel(e.target.value)}>
+                {(models || [{ id: botProvider === 'flow' ? 'nano-banana-2-lite' : 'gemini-3.1-flash-lite-image', label: '⚡' }]).filter(m => botProvider === 'flow' ? m.id.startsWith('nano-banana') : !m.id.startsWith('nano-banana')).map(m => (
+                  <option key={m.id} value={m.id}>
+                    {m.health_ok === true ? '🟢 ' : m.health_ok === false ? '🔴 ' : ''}{m.id}{m.free ? ' [رایگان]' : ''}
+                  </option>
+                ))}
+                {botProvider === 'flow' && !(models || []).some(m => m.id.startsWith('nano-banana')) && (
+                  ['nano-banana-2-lite', 'nano-banana-2', 'nano-banana-pro'].map(id => (
+                    <option key={id} value={id}>{id}</option>
+                  ))
+                )}
+              </select>
+            </label>
+          )}
           <label className="fld">
             <span>سهمیه روزانه هر کاربر (تصویر در روز)</span>
             <input className="inp" type="number" min="0" max="500" value={botLimit} onChange={e => setBotLimit(e.target.value)} />
           </label>
-          <label className="fld">
-            <span>رزولوشن پیش‌فرض هوشیار</span>
-            <select className="inp" value={botSize} onChange={e => setBotSize(e.target.value)}>
-              {(meta?.image_sizes || ['1K', '2K', '4K']).map(s => (
-                <option key={s} value={s}>{s === '1K' ? '1K (پیش‌فرض؛ سازگار با همه مدل‌های رایگان گوگل)' : s}</option>
-              ))}
-            </select>
-          </label>
+          {botProvider === 'gemini' && (
+            <label className="fld">
+              <span>رزولوشن پیش‌فرض هوشیار</span>
+              <select className="inp" value={botSize} onChange={e => setBotSize(e.target.value)}>
+                {(meta?.image_sizes || ['1K', '2K', '4K']).map(s => (
+                  <option key={s} value={s}>{s === '1K' ? '1K (پیش‌فرض؛ سازگار با همه مدل‌های رایگان گوگل)' : s}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {botProvider === 'flow' && (
+            <>
+              <label className="fld">
+                <span>📧 ایمیل اکانت Google Flow متصل به useapi (اجباری)</span>
+                <input className="inp" style={{ direction: 'ltr' }} value={flowEmail} onChange={e => setFlowEmail(e.target.value)} placeholder="flow-account@gmail.com" />
+              </label>
+              <label className="fld">
+                <span>آدرس پایهٔ useapi (پیش‌فرض خالی = https://api.useapi.net/v1/google-flow)</span>
+                <input className="inp" style={{ direction: 'ltr' }} value={flowBase} onChange={e => setFlowBase(e.target.value)} placeholder="https://api.useapi.net/v1/google-flow" />
+              </label>
+            </>
+          )}
+          {botProvider === 'web2api' && (
+            <label className="fld">
+              <span>آدرس پل WebAI2API (پیش‌فرض خالی = http://127.0.0.1:3000/v1)</span>
+              <input className="inp" style={{ direction: 'ltr' }} value={web2apiBase} onChange={e => setWeb2apiBase(e.target.value)} placeholder="http://127.0.0.1:3000/v1" />
+            </label>
+          )}
         </div>
+        {botProvider === 'flow' && !flowEmail.trim() && (
+          <div className="muted" style={{ color: 'var(--c-warn, #c80)', marginTop: 8, fontSize: 'var(--fs-caption)' }}>
+            ⚠️ برای provider «Flow»، ایمیل اکانت گوگلِ متصل اجباری است — بدون آن ساخت تصویر با خطا متوقف می‌شود.
+          </div>
+        )}
         <div className="row" style={{ marginTop: 12 }}>
           <button className="btn primary" disabled={savingCfg || !botModel} onClick={() => saveBotImageConfig()}>
             {savingCfg ? '⏳ در حال ذخیره…' : '💾 ذخیره تنظیمات تصویر هوشیار'}
@@ -1878,7 +1947,9 @@ function AiConfig({ cfg, me, onSaved }) {
         voice_system_prompt: f.voice_system_prompt || '',
         disabled_message: f.disabled_message || '',
         image_enabled: f.image_enabled !== false,
-        image_provider: 'gemini',
+        // 🔴 FIX — مقدار فعلی حفظ می‌شود؛ مقدار ثابتِ 'gemini' پیکربندی flow/web2api
+        // را در هر ذخیرهٔ این تب بی‌صدا بازنویسی می‌کرد.
+        image_provider: f.image_provider || 'gemini',
         image_model: (f.image_model || 'gemini-3.1-flash-lite-image').trim(),
         image_daily_limit: Number(f.image_daily_limit ?? 5),
         voice_reply: f.voice_reply || 'voice', tts_voice: f.tts_voice || '',

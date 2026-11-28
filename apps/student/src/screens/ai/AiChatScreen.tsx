@@ -10,6 +10,8 @@ import { Icon } from '../../icons';
 import {
   ai,
   aiErrorFrom,
+  detectImageIntent,
+  extractImagePrompt,
   type AiConversation,
   type AiStatus,
 } from '../../lib/ai';
@@ -18,7 +20,7 @@ import { Composer, type ComposerHandle } from './Composer';
 import { ConversationList } from './ConversationList';
 import { faNum } from './dates';
 import { pickStarters } from './starters';
-import { useAiChat } from './useAiChat';
+import { useAiChat, type ChatMsg } from './useAiChat';
 import './ai-chat.css';
 
 const LiveVoiceDock = lazy(() => import('./AiLiveScreen').then((m) => ({ default: m.AiLiveScreen })));
@@ -191,6 +193,13 @@ export function AiChatScreen() {
     setShowJump(false);
   }, [activeId]);
 
+  /* ── وضعیت سهمیه/دسترسی ──────────────────────── */
+  const blocked = status && (!status.enabled || status.banned);
+  const quotaOut = status && !status.unlimited && status.remaining !== null && status.remaining <= 0;
+  const lowQuota = status && !status.unlimited && status.remaining !== null && status.remaining > 0 && status.remaining <= 3;
+  const canAttach = status?.capabilities?.image !== false;
+  const maxChars = status?.max_input_chars || 2000;
+
   /* ── کنشها ───────────────────────────────────── */
   const [drawer, setDrawer] = useState(false);
 
@@ -201,12 +210,70 @@ export function AiChatScreen() {
     return () => document.removeEventListener('keydown', onKey);
   }, [drawer]);
 
+  /* 🧠 پل تصویرساز — «عکس بساز» داخل چتِ عادی، بدون دکمهٔ جدا (پیش‌درآمد فاز ۵).
+     خروجی: کارت تصویر در همان گفتگو + برچسب هشدار + دانلود. شکست/انقضا = پیام شفاف فارسی. */
+  const runImageIntent = useCallback(
+    async (text: string): Promise<boolean> => {
+      const prompt = extractImagePrompt(text);
+      if (!prompt) return chat.send(text); // موضوع نامشخص → پاسخ عادی هوشیار
+      const now = new Date().toISOString();
+      const keys = chat.append([
+        { role: 'user', text, at: now, status: 'done' },
+        { role: 'assistant', text: '', at: now, status: 'streaming' },
+      ]);
+      stickRef.current = true;
+      const aKey = keys[1] || keys[0];
+      const settle = (p: Partial<ChatMsg>) => chat.patch(aKey, { at: new Date().toISOString(), ...p });
+      try {
+        const r = await ai.generateImageJob(prompt, '1:1');
+        const deadline = Date.now() + 240_000;
+        let fileUrl = '';
+        let failMsg = '';
+        while (Date.now() < deadline) {
+          await new Promise((res) => setTimeout(res, 2000));
+          let st;
+          try {
+            st = await ai.getImageJob(r.job_id);
+          } catch {
+            continue; // خطای شبکهٔ گذرا — تا دیدلاین ادامه بده
+          }
+          if (st.status === 'done') {
+            fileUrl = st.file_url || ai.imageJobFileUrl(r.job_id);
+            break;
+          }
+          if (st.status === 'failed') {
+            failMsg = st.error_message || 'ساخت تصویر ناموفق بود — کمی بعد دوباره تلاش کن.';
+            break;
+          }
+        }
+        if (fileUrl) {
+          settle({ status: 'done', text: '🎨 تصویرت آماده شد!', image: fileUrl });
+          ai.status().then(setStatus).catch(() => undefined);
+          return true;
+        }
+        settle({
+          status: 'done',
+          text: failMsg || '⏳ ساخت تصویر طول کشید — از صفحهٔ «ساخت تصویر» دوباره امتحان کن.',
+        });
+      } catch (e) {
+        const msg = aiErrorFrom(e);
+        settle({ status: 'done', text: msg.message || 'خطا در ساخت تصویر — کمی بعد دوباره تلاش کن.' });
+      }
+      return true;
+    },
+    [chat],
+  );
+
   const send = useCallback(
     async (text: string) => {
       stickRef.current = true;
+      // 🧠 پل تصویرساز — نیتِ «عکس بساز» قبل از مسیرِ متنِ عادی؛ گیت‌ها داخل مسیرِ تصویرند
+      if (!blocked && status?.capabilities?.image !== false && detectImageIntent(text)) {
+        return runImageIntent(text);
+      }
       return chat.send(text);
     },
-    [chat],
+    [chat, status, blocked, runImageIntent],
   );
 
   const newChat = useCallback(() => {
@@ -322,13 +389,6 @@ export function AiChatScreen() {
     if (el) olderAnchor.current = el.scrollHeight - el.scrollTop;
     void chat.loadOlder();
   };
-
-  /* ── وضعیت سهمیه/دسترسی ──────────────────────── */
-  const blocked = status && (!status.enabled || status.banned);
-  const quotaOut = status && !status.unlimited && status.remaining !== null && status.remaining <= 0;
-  const lowQuota = status && !status.unlimited && status.remaining !== null && status.remaining > 0 && status.remaining <= 3;
-  const canAttach = status?.capabilities?.image !== false;
-  const maxChars = status?.max_input_chars || 2000;
 
   const lastAssistant = useMemo(() => {
     for (let i = chat.msgs.length - 1; i >= 0; i--) if (chat.msgs[i].role === 'assistant') return chat.msgs[i].key;

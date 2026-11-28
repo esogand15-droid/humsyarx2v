@@ -230,7 +230,9 @@ export function useAiChat(opts: UseAiChatOptions) {
   }, [loadingOlder]);
 
   const append = useCallback((items: Array<Omit<ChatMsg, 'key'>>) => {
-    setMsgs((prev) => [...prev, ...items.map((m) => ({ ...m, key: newKey(m.role[0]) }))]);
+    const created = items.map((m) => ({ ...m, key: newKey(m.role[0]) }));
+    setMsgs((prev) => [...prev, ...created]);
+    return created.map((m) => m.key);
   }, []);
 
   return {
@@ -247,5 +249,6 @@ export function useAiChat(opts: UseAiChatOptions) {
     load,
     loadOlder,
     append,
+    patch,
   };
 }

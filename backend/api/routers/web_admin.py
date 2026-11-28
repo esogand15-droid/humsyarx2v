@@ -7213,6 +7213,7 @@ async def wa_ai_image_models(refresh: bool = Query(False),
         "image_size": cfg.get("image_size") or "1K",
         "image_provider": cfg.get("image_provider") or "gemini",
         "flow_email": cfg.get("flow_email") or "",
+        "flow_base": cfg.get("flow_base") or "",
         "web2api_base": cfg.get("web2api_base") or "",
     }
 
@@ -7233,8 +7234,10 @@ async def wa_ai_image_config_update(body: WaAiImageConfigUpdate,
         if provider == "flow" and not is_flow:
             raise HTTPException(422, "مدل‌های Flow باید با nano-banana شروع شوند")
         if provider == "web2api":
-            # پل web2api مدل‌های اکانت پل را سرو می‌کند — فقط فرمت سالم بررسی می‌شود
-            if "/" in mid:
+            # پل WebAI2API شناسهٔ مدل را به‌صورت «نوع‌سایت/مدل» می‌شناسد
+            # (مثل google_flow/gemini-2.5-flash-image-preview — سورسِ
+            # foxhui/WebAI2API)؛ فقط فرمت سالم بررسی می‌شود.
+            if not mid or any(ch.isspace() for ch in mid):
                 raise HTTPException(422, "شناسه مدل معتبر نیست")
         if not provider and not is_google and not is_flow:
             raise HTTPException(422, "فقط مدل‌های گوگل (Gemini/nano-banana) مجاز هستند")

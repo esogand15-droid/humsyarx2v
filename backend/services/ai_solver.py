@@ -1029,8 +1029,34 @@ async def _generate_image_flow(api_key: str, model: str, prompt: str,
 # تصویر از مسیر OpenAI-compatible برمی‌گردد: POST {base}/chat/completions با
 # stream:true (صف‌کاری پل فقط در حالت استریم heart می‌فرستد) و تصویر داخل
 # متن پاسخ به‌صورت data-URL یا لینک.
+# قراردادِ واقعی (سورس: src/backend/adapter/google_flow.js):
+#  • شناسهٔ مدل‌ها «نوع‌سایت/مدل» است (مثل google_flow/gemini-2.5-flash-image-preview)
+#  • مدل‌های تصویرِ Flow: gemini-3-pro-image-preview / gemini-2.5-flash-image-preview
+#    / imagen-4 — نسخهٔ «-landspace» و «-portrait» نسبت تصویر را اعمال می‌کند
 _WEB2API_DATA_URL_RE = re.compile(r'data:image/([a-zA-Z]+);base64,([A-Za-z0-9+/=]+)')
 _WEB2API_MD_URL_RE = re.compile(r'!\[[^\]]*\]\((https?://[^)\s]+)\)')
+_WEB2API_DEFAULT_MODEL = 'google_flow/gemini-2.5-flash-image-preview'
+_WEB2API_FLOW_IMAGE_BASES = (
+    'gemini-3-pro-image-preview', 'gemini-2.5-flash-image-preview', 'imagen-4',
+)
+_WEB2API_ASPECT_SUFFIX = {'16:9': '-landspace', '9:16': '-portrait'}
+
+
+def _web2api_model_for(model: str, aspect_ratio: str) -> str:
+    """شناسهٔ مدلِ متناسب با نسبت تصویر — پسوندِ -landspace/-portrait فقط برای
+    مدل‌های تصویرِ Flow و فقط وقتی خود مدل پسوند نداشته باشد اضافه می‌شود."""
+    mid = (model or '').strip()
+    suffix = _WEB2API_ASPECT_SUFFIX.get((aspect_ratio or '').strip())
+    if not suffix:
+        return mid
+    head, sep, base = mid.rpartition('/')
+    if not sep:
+        head, base = '', mid
+    if base.endswith(('-landspace', '-portrait')):
+        return mid
+    if not base.startswith(_WEB2API_FLOW_IMAGE_BASES):
+        return mid
+    return f"{head}/{base}{suffix}" if head else f"{base}{suffix}"
 
 
 def _extract_web2api_image(text: str) -> tuple[str, str] | None:
@@ -1052,7 +1078,7 @@ async def _generate_image_web2api(api_key: str, model: str, prompt: str,
                                   base_url: str | None = None) -> dict:
     base = ((base_url or '').strip() or 'http://127.0.0.1:3000/v1').rstrip('/')
     url = f"{base}/chat/completions"
-    payload = {'model': model or 'gemini-3-pro',
+    payload = {'model': _web2api_model_for(model, aspect_ratio),
                'messages': [{'role': 'user', 'content': prompt}],
                'stream': True}
     headers = {'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json',
@@ -4472,12 +4498,87 @@ async def ai_release_inflight(uid: int) -> None:
         logger.exception("ai_release_inflight failed for %s", uid)
 
 
-async def handle_ai_image_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
+# ── 🧠 پل تصویرساز در چتِ عادی (پیش‌درآمد فاز ۵ — تا tool calling کامل بیاید) ──
+# کاربر در حالت پرسش‌وپاسخِ عادی می‌گوید «یه عکس از نورون بساز»؛ به‌جای اینکه
+# پاسخِ متنی بگیرد، نیتِ ساختِ تصویر تشخیص داده می‌شود و همان مسیرِ رسمیِ
+# تصویرساز (با همهٔ گاردها و سهمیه‌اش) اجرا می‌شود. تشخیصِ محافظه‌کارانه است:
+# فعلِ ساخت + اسمِ تصویر باید کنار هم باشند؛ درِ شک = پاسخِ متنیِ عادی.
+_IMG_VERB = (r'(?:بسازیم|بسازید|بسازم|بسازی|بساز|بکشید|بکشم|بکشی|بکش|بزنیم|بزنید|بزنم|بزنی|بزن|'
+             r'بده|بدید|بدیم|بدن|سازم|سازی|سازیم|سازید|'
+             r'(?:تولید|درست|ایجاد)\s*(?:کنیم|کنید|کنم|کنی|کن))')
+_IMG_NOUN = r'(?:عکس|تصویر|لوگو|پوستر|نقاشی|آواتار|تصویرسازی)'
+# شناسهٔ اضافه/ضمیر چسبیده به اسم: «لوگویِ …»، «عکسشو»، «تصویرهای …»
+_IMG_NOUN_X = _IMG_NOUN + r'(?:\u200c?(?:های|ها|یی|یم|ید|ون|مو|شو|تو|ی|ش|م|ت))?'
+_GAP = r'[\w\s\u200c]'          # نیم‌فاصله جزء واژهٔ فارسی است (\w آن را نمی‌بیند)
+_SEP = r'[\s\u200c]+'           # بین اسم و فعل دست‌کم یک فاصله («تصویرسازی» اسمِ واحد است)
+_WB = r'(?<![\w\u200c])'        # فعل از ابتدای واژه شروع شود («پروتئین‌سازی» فعل نیست)
+_IMG_EN_TRIGGER = (r'(?:draw|generate|create|make|design|paint)\s+(?:me\s+)?(?:an?\s+|the\s+)?'
+                   r'(?:image|picture|photo|logo|poster|artwork|illustration)')
+_IMG_INTENT_RE = re.compile(
+    _IMG_NOUN_X + _SEP + _GAP + r'{0,40}?' + _WB + _IMG_VERB +
+    r'|' + _WB + _IMG_VERB + _SEP + _GAP + r'{0,25}?(?:یه\s+|یک\s+)?' + _IMG_NOUN_X +
+    r'|تصویرسازی\s*(?:کنیم|کنید|کنم|کنی|کن)' +
+    r'|' + _IMG_EN_TRIGGER,
+    re.IGNORECASE,
+)
+# «عکس سلول رو می‌تونی توضیح بدی؟» — فعلِ «بده» اینجا درخواستِ توضیح است، نه ساختِ تصویر
+_IMG_EXPLAIN_RE = re.compile(
+    r'توضیح|شرح|جواب|بگو|منبع|لینک|فایل|اسلاید|فرستاد|آپلود|پیوست|معنی|چیه|چیست', re.IGNORECASE)
+
+
+def _image_intent_hit(text: str) -> bool:
+    """نیتِ ساختِ تصویر در متنِ عادی؟ (فیلترِ ضدِ مثبتِ کاذب روی عبارتِ تطبیق‌یافته)"""
+    m = _IMG_INTENT_RE.search(text or '')
+    return bool(m) and not _IMG_EXPLAIN_RE.search(m.group(0))
+
+
+_IMG_VERB_RE = re.compile(_IMG_VERB)
+# فعل‌های نقلی/درخواست («می‌خوام»، «میشه»، «می‌تونی») — فقط در پاک‌سازی پرامپت
+_IMG_MODAL_RE = re.compile(
+    r'(?:(?:نمی|می|ن|ب)?[\s\u200c]*(?:خوام|خواهم|خوای|خواهی|تونی|توانی|تونید|کنم|کنی|شه|شی)(?![\w\u200c])'
+    r'|می[\s\u200c]*(?=[\s.,!?؟]|$)'
+    r'|(?<![\w\u200c])(?:لطفاً?|خب|حالا|بذار|برام|برای\s*من|اصلاً)(?![\w\u200c]))',
+    re.IGNORECASE)
+_IMG_EN_PREFIX_RE = re.compile(
+    r'^\s*(?:please\s+)?(?:can you\s+|could you\s+|can u\s+)?'
+    r'(?:draw|generate|create|make|design|paint)\s+(?:me\s+)?(?:an?\s+|the\s+)?'
+    r'(?:image|picture|photo|artwork|logo|poster|illustration)?\s*(?:of\s+|showing\s+)?',
+    re.IGNORECASE)
+_IMG_SUBJECT_RE = re.compile(r'(?:از|درباره(?:ٔ|ه)?|در\s*مورد|موضوع|با\s*موضوع)\s+([\s\S]+)$')
+_IMG_PREP_RE = re.compile(r'^(?:for|of|about|از|برای|درباره)\b', re.IGNORECASE)
+_IMG_EDGE = ' .،,؛:!؟«»"\'؟'
+
+
+def _extract_image_prompt(text: str) -> str:
+    """پرامپتِ تمیز از متنِ درخواستِ تصویر — فعلِ ساخت، اسمِ تصویر و حشو حذف
+    می‌شوند. رشتهٔ کوتاه/خالی یعنی «موضوع مشخص نیست» (خود هوشیار می‌پرسد)."""
+    raw = (text or '').strip()
+    t = _IMG_EN_PREFIX_RE.sub(' ', raw, count=1)
+    t = _IMG_VERB_RE.sub(' ', t)
+    t = _IMG_MODAL_RE.sub(' ', t)
+    t = re.sub(r'\s{2,}', ' ', t)
+    m = _IMG_SUBJECT_RE.search(t)
+    subject = m.group(1).strip(_IMG_EDGE) if m else ''
+    if len(subject) >= 3 and not _IMG_PREP_RE.match(subject):
+        return subject
+    t = re.sub(r'(?:یه\s+|یک\s+)' + _IMG_NOUN, ' ', t)
+    # اسمِ تصویرِ ابتدای جمله فقط وقتی جدا است (تا «لوگویِ …» خراب نشود)
+    t = re.sub(r'^\s*' + _IMG_NOUN + r'(?=\s|$)\s*(?:از|برای)?\s*', ' ', t)
+    t = re.sub(r'\s{2,}', ' ', t).strip(_IMG_EDGE)
+    # باقی‌مانده فقط حرفِ اضافه است («for my club») ⇒ کلِ جملهٔ اصلی پرامپت بهتری است
+    if t and _IMG_PREP_RE.match(t):
+        return raw
+    return t
+
+
+async def handle_ai_image_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE,
+                                 prompt_override: str | None = None):
     """🎨 تولید تصویر در بات — متنِ حالتِ ai_image_prompt.
 
     ترتیبِ گاردها عمداً همین است: ban → enabled → اعتبارسنجی ورودی →
     سهمیه → قفلِ سراسری → provider؛ سهمیه فقط **بعد از موفقیت** مصرف
     می‌شود تا شکستِ provider سهمیه‌ی کاربر را نسوزاند.
+    `prompt_override` برای پلِ چتِ عادی است (نیتِ تصویر در متنِ عادی شناسایی شد).
     """
     uid  = update.effective_user.id
     # 🌊 W7 — گیت فیچر (پیش‌فرض FREE ⇒ بدون تغییر رفتار امروز)
@@ -4486,7 +4587,7 @@ async def handle_ai_image_prompt(update: Update, context: ContextTypes.DEFAULT_T
         context.user_data.pop('mode', None)
         await show_paywall(update.message, uid, feature="ai_image")
         return
-    text = (update.message.text or '').strip()
+    text = ((prompt_override if prompt_override is not None else update.message.text) or '').strip()
     if not text:
         return
 
@@ -4609,6 +4710,20 @@ async def handle_ai_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data.pop('mode', None)
         await update.message.reply_text(cfg.get('disabled_message') or DEFAULT_DISABLED_MSG)
         return
+
+    # 🧠 پل تصویرساز — «عکس بساز» در چتِ عادی، بدون دکمهٔ جدا؛ اگر تصویرساز
+    # غیرفعال بود یا نیتِ نامطمئن، جریانِ چتِ عادی بی‌صدا ادامه پیدا می‌کند.
+    if _image_intent_hit(text):
+        if cfg.get('image_enabled') and (cfg.get('image_api_key') or cfg.get('api_key')):
+            ip = _extract_image_prompt(text)
+            if ip and IMAGE_PROMPT_MIN <= len(ip) <= IMAGE_PROMPT_MAX:
+                context.user_data.pop('mode', None)
+                await handle_ai_image_prompt(update, context, prompt_override=ip)
+            else:
+                context.user_data['mode'] = 'ai_image_prompt'
+                await update.message.reply_text(
+                    "🎨 چه تصویری برات بسازم؟ توضیحش رو بفرست — هرچی دقیق‌تر، نتیجه بهتر ✨")
+            return
 
     if await db.ai_is_banned(uid):
         await update.message.reply_text(AI_BANNED_MSG)

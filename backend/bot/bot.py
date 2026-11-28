@@ -939,6 +939,20 @@ async def subscription_expiry_sweep_job(context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         logger.warning(f"subscription_expiry_sweep error: {e}")
 
+
+async def image_files_sweep_job(context: ContextTypes.DEFAULT_TYPE):
+    """🎨 فاز ۱ تصویرساز — پاک‌سازی روزانهٔ فایل‌های تصویرهای منقضی.
+    سندِ job در Mongo با TTL خودش پاک می‌شود؛ فایلِ یتیم روی volume را
+    این جاب جمع می‌کند (sweep_expired خودش off-loop می‌خواند/حذف می‌کند).
+    idempotent و بی‌خطر — خطا فقط لاگ می‌شود."""
+    try:
+        from backend.services import image_jobs
+        removed = await image_jobs.sweep_expired()
+        if removed:
+            logger.info("🎨 image sweep: %d فایل منقضی حذف شد", removed)
+    except Exception as e:
+        logger.warning(f"image_files_sweep error: {e}")
+
 async def ticket_stale_job(context: ContextTypes.DEFAULT_TYPE):
     """🌊 W8/UX-04 — یادآوری تیکت‌های بازِ بدون پاسخ (هر ۶ ساعت).
 
@@ -2640,6 +2654,13 @@ async def post_init(application: Application):
             quiz_retention_job,
             time=dtime(hour=4, minute=40, tzinfo=TEHRAN),
             name='quiz_retention'
+        )
+
+        # 🧹 فاز ۱ تصویرساز — جمع‌کردن روزانهٔ فایل‌های تصویرهای منقضی روی volume
+        application.job_queue.run_daily(
+            image_files_sweep_job,
+            time=dtime(hour=4, minute=50, tzinfo=TEHRAN),
+            name='image_files_sweep'
         )
 
         # 💍 Ring Street — timeout صف/جلسه + ترمیم claimهای یتیم (§۲۲/§۶۴)

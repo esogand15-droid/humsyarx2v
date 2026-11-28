@@ -76,6 +76,29 @@ export const ChatMessage = memo(function ChatMessage({ msg, isLast, busy, onRege
           !empty && <Markdown text={msg.text} />
         )}
 
+        {/* 🧠 پل تصویرساز — خروجی تصویر داخل چت (کارت + هشدار + دانلود) */}
+        {msg.image && (
+          <figure className="aic-imgcard">
+            <img src={msg.image} alt="تصویر ساخته‌شده با هوش مصنوعی" loading="lazy" />
+            <figcaption className="aic-imgcard__note">
+              <span className="aic-imgcard__warn">
+                ⚠️ تصویر تولیدشده با هوش مصنوعی است؛ برای مرجع علمی استفاده نشود.
+              </span>
+              <a
+                className="aic-imgcard__dl"
+                href={msg.image}
+                download
+                target="_blank"
+                rel="noreferrer"
+                aria-label="دانلود تصویر"
+              >
+                <Icon name="i-download" size={14} />
+                دانلود
+              </a>
+            </figcaption>
+          </figure>
+        )}
+
         {msg.chips && msg.chips.length > 0 && (
           <div className="aic-chips" aria-label={`ساختارهای شناسایی${ZW}شده`}>
             {msg.chips.map((c, i) => (

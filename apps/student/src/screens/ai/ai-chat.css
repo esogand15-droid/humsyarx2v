@@ -240,6 +240,21 @@
 
 .aic-chips { display: flex; flex-wrap: wrap; gap: var(--hym-space-1); }
 .aic-note { display: flex; align-items: center; gap: var(--hym-space-1); margin: 0; font-size: var(--hym-fs-caption); color: var(--hym-text-muted); }
+
+/* 🧠 پل تصویرساز — کارت تصویر داخل چت (خروجی مسیر generate_image) */
+.aic-imgcard { margin: 0; max-width: min(85%, 420px); }
+.aic-imgcard img { display: block; width: 100%; border-radius: var(--hym-radius-md); box-shadow: inset 0 0 0 1px var(--hym-accent-border); }
+.aic-imgcard__note {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--hym-space-2);
+  margin-block-start: var(--hym-space-2);
+}
+.aic-imgcard__warn { flex: 1; min-width: 16ch; font-size: var(--hym-fs-caption); line-height: var(--hym-lh-body); color: var(--hym-text-muted); }
+.aic-imgcard__dl {
+  display: inline-flex; align-items: center; gap: var(--hym-space-1); flex: 0 0 auto;
+  min-height: 32px; padding-inline: var(--hym-space-2);
+  border-radius: var(--hym-radius-md); background: var(--hym-accent-subtle); box-shadow: inset 0 0 0 1px var(--hym-accent-border);
+  color: var(--hym-accent-text); font-size: var(--hym-fs-caption); font-weight: var(--hym-fw-bold); text-decoration: none;
+}
 .aic-error {
   display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--hym-space-3);
   padding: var(--hym-space-3) var(--hym-space-4);

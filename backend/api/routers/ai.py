@@ -2193,6 +2193,41 @@ def _admin_uid() -> int:
         return 0
 
 
+# 🔔 خطاهای تصویر که فقط ادمین می‌تواند رفعشان کند (اشتراک/کلید/سلامت provider)
+# — به صف bot_notifications (admin_notice) می‌روند و ربات تحویل می‌دهد؛
+# هرزنامه‌بند: هر کد حداکثر هر ۳۰ دقیقه یک اعلان.
+_IMG_ADMIN_NOTIFY_CODES = {
+    "FLOW_NO_SUB": "اشتراک useapi/Flow تمام یا غیرفعال شده — از useapi.net تمدید کن یا provider تصویر را در پنل عوض کن.",
+    "FLOW_NO_EMAIL": "ایمیل اکانت Flow در پنل مدیریت تنظیم نشده است.",
+    "FLOW_UNHEALTHY": "سلامت useapi/Flow تأیید نشد — توکن/ایمیل/دسترسی سرور به api.useapi.net را بررسی کن.",
+    "IMAGE_AUTH_ERROR": "کلید provider تصویر نامعتبر است — از پنل مدیریت کلید مربوطه را بروزرسانی کن.",
+}
+_IMG_ADMIN_NOTIFY_MIN_GAP = 1800.0
+_img_admin_notify_last: dict[str, float] = {}
+
+
+async def _notify_image_admin(code: str) -> None:
+    hint = _IMG_ADMIN_NOTIFY_CODES.get(code)
+    if not hint or not ADMIN_ID:
+        return
+    import time as _t
+    now = _t.monotonic()
+    if now - _img_admin_notify_last.get(code, 0.0) < _IMG_ADMIN_NOTIFY_MIN_GAP:
+        return
+    _img_admin_notify_last[code] = now
+    try:
+        await db.bot_notifs.insert_one({
+            "type": "admin_notice",
+            "chat_id": ADMIN_ID,
+            "text": (f"⚠️ <b>ساخت تصویر هوشیار مشکل دارد</b>\n"
+                     f"کد: <code>{code}</code>\n{hint}"),
+            "sent": False,
+            "created_at": utc_now_iso(),
+        })
+    except Exception:
+        logger.warning("image admin notify failed code=%s", code)
+
+
 async def _run_image_job(job_id: str, uid: int, prompt: str, aspect_ratio: str,
                          source: str) -> None:
     """کارگر پس‌زمینه: سلامت provider → ارتقای پرامپت → تولید → ذخیرهٔ پایدار."""
@@ -2264,6 +2299,7 @@ async def _run_image_job(job_id: str, uid: int, prompt: str, aspect_ratio: str,
     except AiImageError as e:
         logger.warning("IMAGE_JOB_FAILED rid=%s uid=%s code=%s", job_id, uid, e.code)
         await image_jobs.mark_failed(job_id, e.code, e.user_message)
+        await _notify_image_admin(e.code)
     except asyncio.CancelledError:
         await image_jobs.mark_failed(job_id, "IMAGE_CANCELLED", "عملیات لغو شد")
         raise
