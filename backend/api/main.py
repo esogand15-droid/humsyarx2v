@@ -100,20 +100,14 @@ async def lifespan(app: FastAPI):
 
         asyncio.create_task(_warm_mtproto())
     # 🌊 W3 — migrations + indexes.
-    # 🔴 perf-P1: قبلاً با wait_for(2.0) اجرا می‌شد — ساخت ~۱۷۰ ایندکس در
-    # دیپلوی واقعی خیلی بیشتر از ۲ ثانیه طول می‌کشد؛ work وسط‌راه cancel و
-    # هیچ‌وقت retry نمی‌شد (ایندکس/یونیک غیبی!). حالا: سقف سخاوتمندانه و
-    # تلاش مجدد به‌صورت background task بدون بلاک‌کردن بالا آمدن سرور.
+    # 🔴 perf-P1: قبلاً با wait_for(2.0) اجرا میشد — ساخت ~۱۷۰ ایندکس در
+    # دیپلوی واقعی خیلی بیشتر از ۲ ثانیه طول میکشد؛ work وسطراح cancel و
+    # هیچوقت retry نمیشد (ایندکس/یونیک غیبی!). حالا: سقف سخاوتمندانه و
+    # تلاش مجدد بهصورت background task بدون بلاککردن بالا آمدن سرور.
     # ⚡ OOM (2026-11-29): bootstrap فقط یکبار اجرا شود. قبلاً وقتی تلاش ۸ثانیهای
     # timeout میخورد، یک task تازه کل bootstrap (شامل ۱۹۲ ایندکس + migrationها)
     # را دوباره اجرا میکرد و دو بسته باعث فشار حافظه/CPU موقع بوت میشدند.
-    _bootstrap_started = False
-
     async def _bootstrap_deferred() -> None:
-        nonlocal _bootstrap_started
-        if _bootstrap_started:
-            return
-        _bootstrap_started = True
         try:
             from backend.database.migrations import run_migrations
             await asyncio.wait_for(run_migrations(db), timeout=120.0)
@@ -144,14 +138,12 @@ async def lifespan(app: FastAPI):
         else:
             _BOOTSTRAP_STATE.setdefault("steps", {})["question_indexes"] = {"ok": True}
 
-    # اول یک تلاش کوتاه درجا (deployهای تکراری: ایندکس‌ها موجودند و فوری تمام می‌شود)
+    _bootstrap_task = asyncio.create_task(_bootstrap_deferred())
     try:
-        await asyncio.wait_for(_bootstrap_deferred(), timeout=8.0)
+        await asyncio.wait_for(asyncio.shield(_bootstrap_task), timeout=8.0)
     except (asyncio.TimeoutError, Exception):
-        # دیپلوی سنگین: ادامه در پس‌زمینه — سرور بلافاصله سرو می‌کند
         _BOOTSTRAP_STATE["ready"] = False
         _BOOTSTRAP_STATE["background_bootstrap"] = True
-        _bootstrap_task = asyncio.create_task(_bootstrap_deferred())
     # 🔴 FIX-R1 (مورد ۲) — بستن اجراهای اعلانیِ «running» مانده از
     # پروسه‌های قبلی؛ idempotent.
     try:
@@ -174,6 +166,12 @@ async def lifespan(app: FastAPI):
     try:
         from backend.services.http_client import aclose_shared_client
         await aclose_shared_client()
+    except Exception: pass
+    # 🎬 MTProto singleton also belongs to this process: close it on API
+    # shutdown even when the bot process is not running. Idempotent.
+    try:
+        from backend.services.telegram_downloader import stop_mtproto_downloader_client
+        await stop_mtproto_downloader_client()
     except Exception: pass
     # allow in-flight requests to finish (best-effort 2s)
     try:
@@ -1143,7 +1141,8 @@ async def _spa_cache_headers(request, call_next):
             or path.startswith("/landing-assets/")
             or path.startswith("/student/assets/")
             or path.startswith(("/fonts/", "/icons/", "/brand/"))
-            or path.endswith(("manifest.webmanifest", "brand-app-icon.webp", "favicon-64.png"))):        resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+            or path.endswith(("manifest.webmanifest", "brand-app-icon.webp", "favicon-64.png"))):
+        resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     elif path == "/" or path == "/index.html":
         # لندینگ: همیشه تازه چک شود تا لینکهای تازه سریع دیده شوند
         if resp.headers.get("Cache-Control") is None and resp.status_code == 200:
