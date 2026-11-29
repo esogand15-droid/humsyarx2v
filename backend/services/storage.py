@@ -216,25 +216,30 @@ class LocalStorageDriver(StorageDriver):
     async def save_cached_page(self, file_id: str, page_num: int, data: bytes) -> str:
         target = self._page_path(file_id, page_num)
         await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True, mode=0o700)
-        # کش صفحه: بدون fsync — از دست رفتن یک صفحهٔ کش‌شده فقط رندر مجدد می‌خواهد
-        return await asyncio.to_thread(self._atomic_write, target, data)
+        # Serialize replacement with active readers. On Windows os.replace()
+        # cannot overwrite a file that is currently open by another coroutine.
+        async with self._read_lock:
+            # Windows can briefly keep an OS handle open after a reader releases
+            # the async lock; retry the atomic replace instead of surfacing
+            # WinError 5 to the caller.
+            last_error = None
+            for _attempt in range(8):
+                try:
+                    return await asyncio.to_thread(self._atomic_write, target, data)
+                except PermissionError as exc:
+                    last_error = exc
+                    await asyncio.sleep(0.002)
+            raise last_error
 
     async def get_cached_page(self, file_id: str, page_num: int) -> Optional[bytes]:
         target = self._page_path(file_id, page_num)
-        if not target.is_file():
-            return None
+        # Register under the same lock used by writers/evictors BEFORE checking
+        # existence, otherwise a file can be replaced right after is_file().
         async with self._read_lock:
+            if not target.is_file():
+                return None
             self._active_reads.add(target)
         try:
-            # Update access time for LRU tracking
-            try:
-                target.touch()
-            except Exception:
-                pass
-            # C1 (AUDIT): a 150-DPI WebP page can be ~1MB — reading it
-            # synchronously inside the async handler stalls the whole loop.
-            # Small files (thumbnails, test fixtures) are cheap enough to
-            # read inline; only big pages pay a thread hop.
             try:
                 big = target.stat().st_size > 512 * 1024
             except OSError:
@@ -286,23 +291,29 @@ class LocalStorageDriver(StorageDriver):
             "total_bytes": orig_size + cache_size + export_size,
         }
 
-    async def evict_lru_cache(self, max_bytes: int) -> int:
-        """Evict oldest cached files until total cache directory size <= max_bytes."""
+    async def evict_lru_cache(self, max_bytes: int, *, skip_fresh: bool = True) -> int:
+        """Evict oldest cached files until total cache directory size <= max_bytes.
+
+        ``skip_fresh`` protects pages written moments ago from immediate eviction
+        under concurrent read workloads. Explicit cache-size enforcement calls
+        can disable it via ``check_and_evict_cache``.
+        """
         files = []
         total_size = 0
+        now = time.time()
         for f in self.cache_dir.glob("*.webp"):
             if f.is_file():
                 stat = f.stat()
+                if skip_fresh and now - stat.st_mtime < 0.5:
+                    continue
                 files.append((stat.st_mtime, stat.st_size, f))
                 total_size += stat.st_size
 
         if total_size <= max_bytes:
             return 0
 
-        # Sort by oldest modification/access time
         files.sort(key=lambda x: x[0])
         evicted_bytes = 0
-
         for _, size, fpath in files:
             async with self._read_lock:
                 if fpath in self._active_reads:
@@ -335,7 +346,7 @@ class LocalStorageDriver(StorageDriver):
                 cache_bytes / (1024**3),
                 low_watermark / (1024**3),
             )
-            return await self.evict_lru_cache(low_watermark)
+            return await self.evict_lru_cache(low_watermark, skip_fresh=False)
         return 0
 
 

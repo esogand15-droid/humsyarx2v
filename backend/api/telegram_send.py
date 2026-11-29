@@ -1,8 +1,10 @@
 """📤 ارسال فایل به کاربر از طریق ربات — دقیقاً مطابق فرمتی که خود ربات
 (basic_science.py و references.py) استفاده می‌کنه: کپشن رسمی، دکمه‌ی
 گزارش ایراد/بازگشت، و انتخاب نوع پیام بر اساس نوع فایل."""
+import asyncio
 import logging
 import os
+from html import escape as _esc
 import httpx
 from backend.database.database import db
 
@@ -102,18 +104,21 @@ def is_previewable(mime_type: str, file_extension: str = '') -> bool:
                    'pdf'}
 
 
-# کش کوتاه file_path تلگرام (getFile برای هر seek تکرار نشود)
-_FILE_URL_CACHE: dict = {}
+# کش کوتاه file_path تلگرام (getFile برای هر seek تکرار نشود).
+# فقط مسیر فایل ذخیره میشود؛ URL حاوی توکن هر بار در لحظه ساخته میشود تا
+# credential-bearing URL در حافظه/کش پروسه باقی نماند.
+_FILE_PATH_CACHE: dict = {}
+_FILE_URL_CACHE = _FILE_PATH_CACHE  # backward-compatible alias; file_path only
 _FILE_URL_CACHE_TTL = 300
 
 
-async def telegram_file_url(file_id: str) -> str | None:
-    """getFile → آدرس دانلود (توکن فقط سمت سرور). کش ۵دقیقه‌ای."""
+async def telegram_file_path(file_id: str) -> str | None:
+    """getFile → file_path خام (بدون توکن). کش ۵دقیقه‌ای."""
     if not BOT_TOKEN or not file_id:
         return None
     import time as _t
     now = _t.monotonic()
-    hit = _FILE_URL_CACHE.get(file_id)
+    hit = _FILE_PATH_CACHE.get(file_id)
     if hit and hit[1] > now:
         return hit[0]
     try:
@@ -121,7 +126,8 @@ async def telegram_file_url(file_id: str) -> str | None:
                 timeout=httpx.Timeout(10, read=20)) as client:
             r = await client.get(f"{API_BASE}/getFile",
                                  params={"file_id": file_id})
-    except httpx.HTTPError:
+    except httpx.HTTPError as exc:
+        logger.warning("TG_GETFILE_FAILED err=%s", type(exc).__name__)
         return None
     if r.status_code != 200:
         return None
@@ -133,11 +139,18 @@ async def telegram_file_url(file_id: str) -> str | None:
         return None
     if not file_path:
         return None
-    url = f"https://api.telegram.org/file/bot{BOT_TOKEN}/{file_path}"
-    if len(_FILE_URL_CACHE) > 2000:
-        _FILE_URL_CACHE.clear()
-    _FILE_URL_CACHE[file_id] = (url, now + _FILE_URL_CACHE_TTL)
-    return url
+    if len(_FILE_PATH_CACHE) > 2000:
+        _FILE_PATH_CACHE.clear()
+    _FILE_PATH_CACHE[file_id] = (file_path, now + _FILE_URL_CACHE_TTL)
+    return file_path
+
+
+async def telegram_file_url(file_id: str) -> str | None:
+    """getFile → آدرس دانلود (توکن فقط سمت سرور، ساختهشده در لحظه)."""
+    file_path = await telegram_file_path(file_id)
+    if not file_path:
+        return None
+    return f"https://api.telegram.org/file/bot{BOT_TOKEN}/{file_path}"
 
 
 def _preview_key() -> bytes:
@@ -235,6 +248,13 @@ async def proxy_telegram_preview(file_id: str, mime: str, name: str,
         try:
             async for chunk in upstream.aiter_bytes(256 * 1024):
                 yield chunk
+        except httpx.HTTPError as exc:
+            # هدرها ارسال شدهاند؛ تغییر status ممکن نیست. فقط لاگ امن و بستن تمیز.
+            logger.warning("TG_PROXY_STREAM_ERROR err=%s", type(exc).__name__)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("TG_PROXY_STREAM_ERROR err=%s", type(exc).__name__)
         finally:
             await upstream.aclose()
             await client.aclose()
@@ -321,7 +341,7 @@ async def _send(method: str, payload: dict) -> bool:
     # 🚀 PERF: shared client + keep-alive (before: new TLS per send → 22ms)
     try:
         from backend.services.http_client import get_shared_client
-        client = get_shared_client(timeout=httpx.Timeout(15, read=30))
+        client = await get_shared_client(timeout=httpx.Timeout(15, read=30))
         resp = await client.post(f"{API_BASE}/{method}", json=payload)
     except Exception:
         # fallback isolated client
@@ -339,11 +359,11 @@ async def send_bs_content(chat_id: int, content_id: str, item: dict) -> bool:
     # prefer display filename if available (shown in caption as hint, but real name is Telegram file)
     display_hint = (item.get("display_file_name") or item.get("display_name") or "").strip()
     if display_hint:
-        parts.append(f"📄 {display_hint}")
+        parts.append(f"📄 {_esc(str(display_hint))}")
     if item.get("description"):
-        parts.append(f"📝 {item['description']}")
+        parts.append(f"📝 {_esc(str(item['description']))}")
     if item.get("extra_info"):
-        parts.append(item["extra_info"])
+        parts.append(_esc(str(item["extra_info"])))
     parts.append(f"📥 {item.get('downloads', 0)} دانلود")
     caption = "\n".join(parts)
     caption = _branding_caption(caption, item)
@@ -377,9 +397,9 @@ async def send_ref_file(chat_id: int, item: dict) -> bool:
 
     caption_parts = [f"📘 {lang_icon} {lang_label} — جلد {vol}"]
     if display_hint:
-        caption_parts.append(f"📄 {display_hint}")
+        caption_parts.append(f"📄 {_esc(str(display_hint))}")
     if desc:
-        caption_parts.append(f"📝 {desc}")
+        caption_parts.append(f"📝 {_esc(str(desc))}")
     caption_parts.append(f"📥 {dl} دانلود")
     caption = "\n".join(caption_parts)
     caption = _branding_caption(caption, item)

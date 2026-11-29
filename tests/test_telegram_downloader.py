@@ -52,21 +52,21 @@ def test_get_telegram_credentials():
         assert creds["local_api_url"] == "http://127.0.0.1:8081"
 
 
-def test_get_telegram_credentials_fallback_defaults():
-    """Tests that omitted TELEGRAM_API_ID and TELEGRAM_API_HASH fall back to default application credentials."""
+def test_get_telegram_credentials_no_hardcoded_fallback():
+    """No source-embedded MTProto credentials may be used as a fallback."""
     with patch.dict(os.environ, {
         "TELEGRAM_API_ID": "",
         "TELEGRAM_API_HASH": "",
         "TELEGRAM_TOKEN": "123456:ABC",
     }, clear=False):
         creds = get_telegram_credentials()
-        assert creds["api_id"] == 34514776
-        assert creds["api_hash"] == "7f1426930f421bc5bcbeef4e33184027"
+        assert creds["api_id"] is None
+        assert creds["api_hash"] == ""
         assert creds["token"] == "123456:ABC"
 
 
-def test_mtproto_client_fallback_credentials_large_file_download():
-    """Tier 3 MTProto initializes with fallback credentials when env vars are missing."""
+def test_mtproto_client_requires_credentials_for_large_file_download():
+    """Tier 3 MTProto must refuse to start without configured credentials."""
     mock_client = MagicMock()
     mock_client.is_connected = True
     mock_client.start = AsyncMock()
@@ -81,12 +81,10 @@ def test_mtproto_client_fallback_credentials_large_file_download():
         "TELEGRAM_API_HASH": "",
         "TELEGRAM_TOKEN": "valid_token_xyz",
     }, clear=False), patch("backend.services.telegram_downloader.Client", return_value=mock_client) as mock_cls:
-        client = asyncio.run(get_mtproto_downloader_client(bot_token="valid_token_xyz"))
-        assert client is mock_client
-        mock_cls.assert_called_once()
-        _, kwargs = mock_cls.call_args
-        assert kwargs["api_id"] == 34514776
-        assert kwargs["api_hash"] == "7f1426930f421bc5bcbeef4e33184027"
+        import pytest
+        with pytest.raises(RuntimeError, match="Missing MTProto credentials"):
+            asyncio.run(get_mtproto_downloader_client(bot_token="valid_token_xyz"))
+        mock_cls.assert_not_called()
 
 
 def test_download_missing_file_id_raises():
