@@ -382,12 +382,32 @@ async def continue_reading(user: dict = Depends(current_student)):
 # ─────────────────────────────────────────────────────────────
 #  🔒 امنیت و DRM: رندر سمت سرور، واترمارک پویا، و توکن امضاشده
 # ─────────────────────────────────────────────────────────────
-READER_SECRET = (
-    os.getenv("READER_SIGNING_SECRET")
-    or os.getenv("SESSION_SECRET")
-    or os.getenv("BOT_TOKEN")
-    or "humsyar-reader-secret-salt"
-)
+def _resolve_reader_secret() -> str:
+    # Never embed a static signing key in source: it would let anyone forge
+    # signed page / asset / download tokens.
+    configured = (
+        os.getenv("READER_SIGNING_SECRET")
+        or os.getenv("SESSION_SECRET")
+        or os.getenv("TELEGRAM_TOKEN")
+        or os.getenv("BOT_TOKEN")
+    )
+    if configured and configured.strip():
+        return configured.strip()
+    # Ephemeral fallback keeps local/dev usable but invalidates all tokens on
+    # process restart; production deployments must set READER_SIGNING_SECRET.
+    if os.getenv("APP_ENV", "").strip().lower() in ("production", "prod"):
+        logger.warning("READER_SIGNING_SECRET is not configured in production; using ephemeral key")
+    return hmac.new(
+        secrets_token_bytes(), b"humsyar-reader-ephemeral", hashlib.sha256
+    ).hexdigest()
+
+
+def secrets_token_bytes() -> bytes:
+    import secrets
+    return secrets.token_bytes(32)
+
+
+READER_SECRET = _resolve_reader_secret()
 
 
 def generate_page_token(user_id: int, file_id: str, page_num: int, expires: int) -> str:

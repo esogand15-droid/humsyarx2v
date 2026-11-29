@@ -804,7 +804,7 @@ async def sync_batch(body: SyncBatchRequest, user: dict = Depends(current_studen
                         "mutation_id": mut.mutation_id,
                         "uid": uid,
                         "client_id": body.client_id,
-                        "created_at": now,
+                        "created_at": now_utc(),
                     }
                 },
                 upsert=True,

@@ -354,7 +354,7 @@ async def get_current_user(
                 raise HTTPException(status_code=403, detail="not_registered")
             if not db_user.get("approved"):
                 raise HTTPException(status_code=403, detail="pending_approval")
-            if db_user.get("suspended"):
+            if db_user.get("suspended") or db_user.get("blacklisted"):
                 raise HTTPException(status_code=403, detail="suspended")
             return {"id": uid, "first_name": db_user.get("name", ""),
                     "_db": db_user, "_wa_session": sess}
@@ -379,7 +379,7 @@ async def get_current_user(
         raise HTTPException(status_code=403, detail="not_registered")
     if not db_user.get("approved"):
         raise HTTPException(status_code=403, detail="pending_approval")
-    if db_user.get("suspended"):
+    if db_user.get("suspended") or db_user.get("blacklisted"):
         raise HTTPException(status_code=403, detail="suspended")
     return {**tg_user, "id": uid, "_db": db_user}
 
