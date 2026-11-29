@@ -233,7 +233,15 @@ class LocalStorageDriver(StorageDriver):
                 pass
             # C1 (AUDIT): a 150-DPI WebP page can be ~1MB — reading it
             # synchronously inside the async handler stalls the whole loop.
-            return await asyncio.to_thread(target.read_bytes)
+            # Small files (thumbnails, test fixtures) are cheap enough to
+            # read inline; only big pages pay a thread hop.
+            try:
+                big = target.stat().st_size > 512 * 1024
+            except OSError:
+                big = True
+            if big:
+                return await asyncio.to_thread(target.read_bytes)
+            return target.read_bytes()
         finally:
             async with self._read_lock:
                 self._active_reads.discard(target)
