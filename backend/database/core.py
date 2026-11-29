@@ -37,10 +37,14 @@ class DBCore:
         # Compression contexts cost memory per connection; a small container gains
         # little. Opt back in with MONGO_COMPRESSORS=1. PyMongo rejects compressors=None,
         # so omit the keyword entirely when disabled.
+        #
+        # 🐢 LATENCY REGRESSION FIX: a 30s server-selection timeout turns every
+        # DB outage/DNS failure into a 30s UI/bot stall. Keep a conservative default
+        # but make it env-overridable so local/dev can fail fast and show a clear error.
         _client_kwargs = dict(
-            serverSelectionTimeoutMS=30000,
-            connectTimeoutMS=20000,
-            socketTimeoutMS=45000,
+            serverSelectionTimeoutMS=int(os.getenv("MONGO_SERVER_SELECTION_TIMEOUT_MS", "8000")),
+            connectTimeoutMS=int(os.getenv("MONGO_CONNECT_TIMEOUT_MS", "5000")),
+            socketTimeoutMS=int(os.getenv("MONGO_SOCKET_TIMEOUT_MS", "15000")),
             maxPoolSize=int(os.getenv("MONGO_MAX_POOL", "15")),
             minPoolSize=int(os.getenv("MONGO_MIN_POOL", "1")),
             maxIdleTimeMS=30000,
