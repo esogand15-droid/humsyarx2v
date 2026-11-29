@@ -27,7 +27,7 @@ sys.path.insert(0, ROOT)
 if BACKEND_DIR not in sys.path:
     sys.path.append(BACKEND_DIR)
 
-os.environ.setdefault("MONGODB_URI", "mongodb://127.0.0.1:27017/medicalbot")
+os.environ.setdefault("MONGODB_URI", "mongodb://127.0.0.1:27017/humsyar_test")
 os.environ.setdefault("ADMIN_ID", "1")
 os.environ.setdefault("TELEGRAM_TOKEN", "123:TEST")
 os.environ.setdefault("TZ", "Asia/Tehran")

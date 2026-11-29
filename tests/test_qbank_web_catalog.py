@@ -17,7 +17,7 @@ ROOT = os.path.dirname(HERE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-os.environ.setdefault("MONGODB_URI", "mongodb://127.0.0.1:27017/medicalbot")
+os.environ.setdefault("MONGODB_URI", "mongodb://127.0.0.1:27017/humsyar_test")
 os.environ.setdefault("ADMIN_ID", "1")
 os.environ.setdefault("TELEGRAM_TOKEN", "123:TEST")
 
