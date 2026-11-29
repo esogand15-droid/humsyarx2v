@@ -292,6 +292,8 @@ async def run_migrations(db):
             # نسخه را تا تمام شدن اسکن بالا نبر، وگرنه بقیه‌ی ردیف‌ها جا می‌مانند.
             if not await _migrate_v5_canonical_instants(db):
                 return {"migrated": False, "version": cur, "pending": "v5_canonical_instants"}
+        if cur < 6:
+            await _migrate_v6_rank_presentation(db)
         await db.settings.update_one({"_id": "global"}, {"$set": {"db_version": CURRENT_DB_VERSION, "db_version_updated_at": utc_now_iso()}}, upsert=True)
         return {"migrated": True, "from": cur, "to": CURRENT_DB_VERSION}
     except Exception as e:

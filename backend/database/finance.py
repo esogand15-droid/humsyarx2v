@@ -1051,7 +1051,7 @@ class DBFinance:
             'method': 'zarinpal', 'status': 'zarinpal_pending',
             'zarinpal_authority': authority,
             'zarinpal_ref_id': None,
-            'submitted_at': __import__('backend.core.time_utils').utc_now_iso(),
+            'submitted_at': utc_now_iso(),
             'idem_key': idem_key or None,
         }
         r = await self.sub_payments.insert_one(doc)

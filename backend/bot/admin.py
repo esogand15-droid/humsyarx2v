@@ -157,7 +157,7 @@ async def _admin_menu(query_or_msg, edit: bool = True, uid: int = None):
 
     # FIX جدید: نماینده‌ی ورودی — فقط دسترسی به ثبت نمره (محدود به ورودی خودش)
     if role == 'grade_rep':
-        scope = role_doc.get('scope_intake', '')
+        scope = (role_doc or {}).get('scope_intake', '') or await db.get_scoped_intake(uid)
         keyboard = [
             [InlineKeyboardButton("📊 ثبت نمره‌ی جدید", callback_data='grades:new')],
             [InlineKeyboardButton("📋 نمرات ثبت‌شده", callback_data='grades:list:0')],

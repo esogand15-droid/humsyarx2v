@@ -66,7 +66,7 @@ async def start_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         builder.add_hero("✅ شروع ثبت‌نام", callback_data='register:start', style="primary")
         await update.message.reply_text(
             f"🩺 <b>به ربات آموزشی پزشکی خوش آمدید!</b>\n\n"
-            f"سلام <b>{first_name}</b> عزیز 👋\n\n"
+            f"سلام <b>{_esc(first_name)}</b> عزیز 👋\n\n"
             "این ربات به شما کمک می‌کند:\n"
             f"<blockquote expandable>{guidelines}</blockquote>\n\n"
             "━━━━━━━━━━━━━━━━\n"
@@ -81,7 +81,7 @@ async def start_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not user.get('approved') and uid != ADMIN_ID:
         await update.message.reply_text(
             "⏳ <b>در انتظار تأیید</b>\n\n"
-            f"سلام <b>{user.get('name', '')}</b> عزیز،\n"
+            f"سلام <b>{_esc(user.get('name', ''))}</b> عزیز،\n"
             "ثبت‌نام شما انجام شده و منتظر تأیید ادمین است.\n\n"
             "به زودی دسترسی شما فعال می‌شود. 🙏",
             parse_mode='HTML'
@@ -106,7 +106,7 @@ async def start_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # ── کاربر تأییدشده ──
     kb = await get_keyboard_for_user(user, uid)   # FIX: حالا async است
     await update.message.reply_text(
-        f"🩺 <b>خوش برگشتید {user.get('name', '')} عزیز!</b>",
+        f"🩺 <b>خوش برگشتید {_esc(user.get('name', ''))} عزیز!</b>",
         parse_mode='HTML',
         reply_markup=kb
     )
@@ -188,7 +188,7 @@ async def step_name_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['reg_name'] = name
 
     await update.message.reply_text(
-        f"✅ <b>نام ثبت شد:</b> {name}\n\n"
+        f"✅ <b>نام ثبت شد:</b> {_esc(name)}\n\n"
         "━━━━━━━━━━━━━━━━\n"
         "📝 <b>مرحله ۲ از ۲ — انتخاب گروه درسی</b>\n\n"
         "👥 گروه خود را انتخاب کنید:",
@@ -431,7 +431,7 @@ async def step_student_id_handler(update: Update, context: ContextTypes.DEFAULT_
         user = await db.get_user(uid)
         kb   = await get_keyboard_for_user(user, uid)
         await update.message.reply_text(
-            f"✅ <b>شماره دانشجویی ثبت شد!</b>\n\nخوش برگشتید <b>{name}</b> عزیز 🎉",
+            f"✅ <b>شماره دانشجویی ثبت شد!</b>\n\nخوش برگشتید <b>{_esc(name)}</b> عزیز 🎉",
             parse_mode='HTML', reply_markup=kb
         )
         await _show_dashboard(update, context)

@@ -20,7 +20,8 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from dotenv import load_dotenv
-load_dotenv()
+if "pytest" not in sys.modules and os.getenv("HUMSYAR_SKIP_DOTENV") != "1":
+    load_dotenv()
 
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import (
@@ -1118,7 +1119,7 @@ async def audit_retention_job(context: ContextTypes.DEFAULT_TYPE):
         deleted = await db.audit_retention_cleanup()
         try:
             await db.set_setting("audit_retention_last_run",
-                                 __import__("backend.core.time_utils").utc_now_iso())
+                                 utc_now_iso())
             await db.set_setting("audit_retention_last_deleted",
                                  int(deleted or 0))
         except Exception:
@@ -1148,7 +1149,7 @@ async def zarinpal_cleanup_job(context: ContextTypes.DEFAULT_TYPE):
         pending = await db.sub_payments.find({'status': 'zarinpal_pending', 'submitted_at': {'$lt': cutoff}}).to_list(50)
         for doc in pending:
             try:
-                flipped = await db.sub_payments.update_one({'_id': doc['_id'], 'status': 'zarinpal_pending'}, {'$set': {'status': 'cancelled', 'cancel_reason': 'timeout 1h', 'cancelled_at': __import__('backend.core.time_utils').utc_now_iso()}})
+                flipped = await db.sub_payments.update_one({'_id': doc['_id'], 'status': 'zarinpal_pending'}, {'$set': {'status': 'cancelled', 'cancel_reason': 'timeout 1h', 'cancelled_at': utc_now_iso()}})
                 code = (doc.get('discount_code') or '').strip()
                 if code:
                     await db.discount_release(code, user_id=doc.get('user_id'))
@@ -1161,7 +1162,7 @@ async def zarinpal_cleanup_job(context: ContextTypes.DEFAULT_TYPE):
                         await db.sub_payments.update_one({'_id': doc['_id']}, {'$set': {
                             'zarinpal_reversed': bool(rev.get('ok')),
                             'zarinpal_reverse_code': rev.get('code'),
-                            'zarinpal_reversed_at': __import__('backend.core.time_utils').utc_now_iso()}})
+                            'zarinpal_reversed_at': utc_now_iso()}})
                     except Exception as e2:
                         logger.warning(f"zarinpal reverse failed {doc.get('_id')}: {e2}")
                 logger.info(f"zarinpal cleanup cancelled {doc['_id']} authority={doc.get('zarinpal_authority')}")
