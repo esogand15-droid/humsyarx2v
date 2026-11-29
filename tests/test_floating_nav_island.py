@@ -179,7 +179,7 @@ class Tier1Feature2HeaderDeduplicationTests(FloatingIslandBaseTest):
     def test_tc_dedup_04_desktop_in_flow_appbar_suppression_rule(self):
         """TC-DEDUP-04: Verify de-duplication suppression rule in ui.css or PROJECT.md."""
         suppression_in_css = bool(re.search(
-            r"@media\s*\(\s*min-width:\s*768px\s*\)\s*\{[^}]*\.stage-content\s+\.appbar\s*\{[^}]*display:\s*none\s*!important",
+            r"@media\s*\(\s*min-width:\s*768px\s*\)\s*\{[^}]*\.stage-content(?::not\(\.stage-content--immersive\))?\s+\.appbar\s*\{[^}]*display:\s*none\s*!important",
             self.ui_css,
             re.DOTALL,
         ))
@@ -237,12 +237,21 @@ class Tier1Feature3ResponsiveAdaptabilityTests(FloatingIslandBaseTest):
         self.assertIn("max-width: var(--hym-content-max);", self.ui_css)
 
     def test_tc_resp_05_reader_route_immersive_header_isolation(self):
-        """TC-RESP-05: Verify Shell isolates reader routes (variant === 'reader') without DesktopHeader."""
-        self.assertIn("variant === 'reader'", self.shell_tsx)
-        self.assertIn('<div className="app-shell app-shell--reader" data-section={section}>', self.shell_tsx)
-        # Verify DesktopHeader is NOT rendered when variant === 'reader'
-        reader_branch = self.shell_tsx[self.shell_tsx.find("variant === 'reader'"):self.shell_tsx.find("variant === 'bare'")]
-        self.assertNotIn("<DesktopHeader", reader_branch)
+        """TC-RESP-05: Verify Shell isolates reader routes without a DesktopHeader."""
+        self.assertRegex(
+            self.shell_tsx,
+            r"const\s+immersive\s*=\s*variant\s*===\s*['\"]reader['\"]",
+            "Shell must derive immersive/reader mode from the variant",
+        )
+        self.assertIn("app-shell--reader", self.shell_tsx)
+        self.assertIn("stage-content--immersive", self.shell_tsx)
+        # DesktopHeader is gated by showNav; reader routes pass tabs=false in App.tsx.
+        self.assertIn("{showNav && <DesktopHeader />}", self.shell_tsx)
+        self.assertNotIn(
+            "<DesktopHeader />",
+            self.shell_tsx.replace("{showNav && <DesktopHeader />}", ""),
+            "DesktopHeader must not be mounted outside the showNav gate",
+        )
 
 
 # ============================================================================
@@ -292,7 +301,14 @@ class Tier2BoundaryCornerCaseTests(FloatingIslandBaseTest):
 
     def test_bva_dedup_02_empty_subtitle_rendering_suppression(self):
         """BVA-DEDUP-02: Verify subtitle DOM node is omitted when sub prop is undefined."""
-        self.assertIn("{sub && <div className=\"appbar__sub\">{sub}</div>}", self.appbar_tsx)
+        # AppBar now isolates mixed-script subtitles in <bdi dir="auto">; the
+        # suppression condition must still guard the whole node.
+        self.assertRegex(
+            self.appbar_tsx,
+            r"\{sub\s*&&\s*<div className=\"appbar__sub\">",
+            "Subtitle node must only render when sub is truthy",
+        )
+        self.assertRegex(self.appbar_tsx, r"className=\"appbar__sub\"[^>]*>")
 
     def test_bva_dedup_03_duplicate_search_and_notification_filtering(self):
         """BVA-DEDUP-03: Verify DesktopHeader provides dedicated search and NotificationBell widget."""
@@ -365,7 +381,11 @@ class Tier3CrossFeatureInteractionTests(FloatingIslandBaseTest):
         self.assertIn("onClick={() => navigate('/search')}", self.desktop_header_tsx)
         # In Shell, DesktopHeader and main stage co-exist
         self.assertIn("{showNav && <DesktopHeader />}", self.shell_tsx)
-        self.assertIn('<main id="main-content" tabIndex={-1} className="stage-content" data-section={section}>', self.shell_tsx)
+        self.assertRegex(
+            self.shell_tsx,
+            r"<main id=\"main-content\" tabIndex=\{?-1\}? className=\{`stage-content(?:[^`]*)`\} data-section=\{section\}>",
+            "Shell must expose one main landmark with stage-content role and section token",
+        )
 
     def test_inter_03_floating_nav_and_notification_badge_dot(self):
         """INTER-03: Pairwise: DesktopHeader mounts NotificationBell with badge pill and inbox navigation."""

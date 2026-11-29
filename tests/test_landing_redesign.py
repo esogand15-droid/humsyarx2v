@@ -249,9 +249,21 @@ class TestLandingPageRedesign(unittest.TestCase):
     # ── Tier 3: Pairwise Cross-Feature Integration ──
 
     def test_f8_09_css_animations_and_hover_glow(self):
-        """Tier 3: Pairwise check: CSS defines float keyframes, aura pulse, and card hover glow."""
-        self.assertIn("@keyframes lp-float", self.css_content)
-        self.assertIn("@keyframes lp-aura-pulse", self.css_content)
+        """Tier 3: Pairwise check: one purposeful motion, matte cards, hover glow."""
+        # Decorative infinite keyframes (lp-float / lp-aura-pulse) were removed by
+        # the round-2 motion ruling; assert the intended restraint instead of
+        # requiring the old decorations.
+        self.assertNotIn("@keyframes lp-float", self.css_content)
+        self.assertNotIn("@keyframes lp-aura-pulse", self.css_content)
+        self.assertIn("@keyframes lp-hero-drift", self.css_content)
+        self.assertIn("animation-timeline: scroll(root)", self.css_content)
+        # Content cards stay matte; glass is reserved for header/nav chrome.
+        self.assertRegex(
+            self.css_content,
+            r"\.lp-card[^{}]*\{[^}]*background:\s*var\(--lp-surface\)[^}]*backdrop-filter:\s*none",
+            "Landing content cards must be matte",
+        )
+        # The intentional hover glow is still present.
         self.assertIn("box-shadow: 0 12px 30px -10px rgba(14, 165, 233, 0.25)", self.css_content)
 
     def test_f8_10_api_health_service_integration(self):

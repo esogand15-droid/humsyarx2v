@@ -382,9 +382,9 @@ class TestNavIslandCSSAndDesignInvariants(ChallengerNavIslandBase):
         self.assertIn("rgba(226, 232, 240, 0.9)", content)
 
     def test_desktop_deduplication_rule(self):
-        """Verify desktop (@media >= 768px) strictly hides .stage-content .appbar."""
+        """Verify desktop (>= 768px) hides the in-flow appbar but not the immersive reader appbar."""
         match = re.search(
-            r"@media\s*\(\s*min-width:\s*768px\s*\)\s*\{[^}]*\.stage-content\s+\.appbar\s*\{[^}]*display:\s*none\s*!important",
+            r"@media\s*\(\s*min-width:\s*768px\s*\)\s*\{[^}]*\.stage-content(?::not\(\.stage-content--immersive\))?\s+\.appbar\s*\{[^}]*display:\s*none\s*!important",
             self.ui_css,
             re.DOTALL,
         )
@@ -420,11 +420,22 @@ class TestNavIslandCSSAndDesignInvariants(ChallengerNavIslandBase):
 
     def test_reader_mode_exemption_and_isolation(self):
         """Verify Shell does not render DesktopHeader in reader mode and reader view is isolated."""
-        # 1. Shell isolates reader
-        reader_branch = self.shell_tsx[self.shell_tsx.find("variant === 'reader'"):self.shell_tsx.find("variant === 'bare'")]
-        self.assertNotIn("<DesktopHeader", reader_branch)
-        # 2. Reader uses app-shell--reader rather than stage-content
-        self.assertIn('<div className="app-shell app-shell--reader" data-section={section}>', reader_branch)
+        # Shell is unified: reader mode is an `immersive` flag, and the shell
+        # class list is a template literal. Check the rendered guarantees.
+        self.assertRegex(
+            self.shell_tsx,
+            r"const\s+immersive\s*=\s*variant\s*===\s*['\"]reader['\"]",
+            "Shell must derive immersive/reader mode from the variant",
+        )
+        self.assertIn("app-shell--reader", self.shell_tsx)
+        self.assertIn("stage-content--immersive", self.shell_tsx)
+        # DesktopHeader is only mounted under showNav; App.tsx disables tabs for reader.
+        self.assertIn("{showNav && <DesktopHeader />}", self.shell_tsx)
+        self.assertNotIn(
+            "<DesktopHeader />",
+            self.shell_tsx.replace("{showNav && <DesktopHeader />}", ""),
+            "DesktopHeader must never be mounted outside the showNav gate",
+        )
 
 
 # =============================================================================
