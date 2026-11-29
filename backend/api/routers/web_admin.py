@@ -1798,10 +1798,17 @@ async def wa_data_quality_fix(kind: str, body: WaQualityFix,
         removed = int(result.modified_count or 0)
     else:
         coll, pipeline = _quality_safe_fix_criteria(kind)
-        ids = [row["_id"] for row in await coll.aggregate(pipeline).to_list(100000)]
+        # B5 (AUDIT): do not materialize up to 100k ids in RAM — stream the
+        # cursor and delete in bounded batches.
         removed = 0
-        if ids:
-            removed = int((await coll.delete_many({"_id": {"$in": ids}})).deleted_count or 0)
+        batch: list = []
+        async for row in coll.aggregate(pipeline):
+            batch.append(row["_id"])
+            if len(batch) >= 500:
+                removed += int((await coll.delete_many({"_id": {"$in": batch}})).deleted_count or 0)
+                batch.clear()
+        if batch:
+            removed += int((await coll.delete_many({"_id": {"$in": batch}})).deleted_count or 0)
     after = await _quality_count(kind)
 
     log_id = await _audit(

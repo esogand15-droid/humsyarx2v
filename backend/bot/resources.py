@@ -3,7 +3,7 @@ import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler
 from backend.database.database import db
-from backend.bot.utils import esc as _esc   # 🛡 AUDIT-A6
+from backend.bot.utils import esc as _esc, broadcast_message  # 🛡 AUDIT-A6 / F1
 TERMS = ['ترم ۱', 'ترم ۲', 'ترم ۳', 'ترم ۴', 'ترم ۵']
 RESOURCE_TYPES = ['📄 جزوه', '📊 پاورپوینت', '📝 نکات', '🧠 خلاصه', '🧪 تست', '🎙 ویس']
 
@@ -215,18 +215,12 @@ async def upload_metadata_handler(update: Update, context: ContextTypes.DEFAULT_
                     pass   # 🛡 §۲۰ — کاربر بلاک/پیام پاک‌شده؛ فقط حذفِ صدای لاگ، نه بلعیدن CancelledError
 
             users = await db.notif_users('new_resources')
-            count = 0
-            for u in users:
-                if u['user_id'] != ADMIN_ID:
-                    try:
-                        await context.bot.send_message(
-                            u['user_id'],
-                            f"📚 <b>منبع جدید:</b> {path.get('lesson','')} — {path.get('topic','')}\n{path.get('type','')}",
-                            parse_mode='HTML'
-                        )
-                        count += 1
-                    except Exception:
-                        pass   # 🛡 §۲۰
+            # F1 (AUDIT): safe_send + pacing instead of a raw send with a bare
+            # except — a 429 no longer silently drops the notification.
+            targets = [u for u in users if u.get('user_id') != ADMIN_ID]
+            count, _failed = await broadcast_message(
+                context.bot, targets,
+                f"📚 <b>منبع جدید:</b> {path.get('lesson','')} — {path.get('topic','')}\n{path.get('type','')}")
 
             await update.message.reply_text(
                 f"✅ منبع اضافه شد!\n🔔 {count} نفر مطلع شدند."

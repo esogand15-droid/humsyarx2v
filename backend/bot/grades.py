@@ -308,9 +308,11 @@ async def _show_recent_grades(query, page: int):
     lines = [f"📋 <b>نمرات ثبت‌شده</b> ({total})\n━━━━━━━━━━━━━━━━"]
     if not items:
         lines.append("چیزی ثبت نشده.")
+    # B3 (AUDIT): batch the student names with a single $in query.
+    users_by_id = await db.get_users_by_ids([g['student_id'] for g in items])
     for g in items:
-        user = await db.get_user(g['student_id'])
-        name = user.get('name', str(g['student_id'])) if user else str(g['student_id'])
+        user = users_by_id.get(g['student_id'])
+        name = (user or {}).get('name') or str(g['student_id'])
         term_txt = f" [{g.get('term')}]" if g.get('term') else ""
         lines.append(f"• {name} — {g['lesson']}{term_txt} ({g['exam_title']}): <b>{g['score']}/20</b>")
 

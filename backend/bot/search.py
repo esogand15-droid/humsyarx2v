@@ -2,6 +2,7 @@ import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler
 from backend.database.database import db
+from backend.bot.utils import broadcast_message
 from backend.core.time_utils import (
     TimeContractError, format_date_fa, parse_clock_time,
     parse_gregorian_date, parse_jalali_date,
@@ -70,15 +71,12 @@ async def _add_schedule(update, context, text):
 
         users = await db.notif_users('schedule' if stype != 'exam' else 'exam')
         count = 0
-        for u in users:
-            if u['user_id'] != ADMIN_ID:
-                try:
-                    type_fa = {'class': 'کلاس', 'exam': 'امتحان', 'makeup': 'جبرانی'}.get(stype, '')
-                    await context.bot.send_message(u['user_id'],
-                        f"📅 <b>{type_fa} جدید:</b> {lesson}\n👨‍🏫 {teacher} | {date_display} {time}",
-                        parse_mode='HTML')
-                    count += 1
-                except Exception: pass   # 🛡 §۲۰ — همین الگوی resources.py (bare except ⇒ بلعیدن لغو)
+        # F1 (AUDIT): safe_send + pacing — 429s are retried, not swallowed.
+        targets = [u for u in users if u.get('user_id') != ADMIN_ID]
+        type_fa = {'class': 'کلاس', 'exam': 'امتحان', 'makeup': 'جبرانی'}.get(stype, '')
+        count, _failed = await broadcast_message(
+            context.bot, targets,
+            f"📅 <b>{type_fa} جدید:</b> {lesson}\n👨‍🏫 {teacher} | {date_display} {time}")
 
         await update.message.reply_text(
             f"✅ برنامه اضافه شد!\n📌 {lesson} | {date_display} {time}\n🔔 {count} نفر مطلع شدند."

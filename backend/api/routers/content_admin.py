@@ -762,10 +762,10 @@ async def grades_recent(admin=Depends(GLOBAL_USER), skip: int=Query(0), limit: i
     total = await db.grade_count_recent(intake=intake, term=term)
     # اسم دانشجوها رو batch می‌گیریم تا برای هر نمره کوئری جدا نزنیم
     uids = list({g.get("student_id") for g in items if g.get("student_id")})
-    names = {}
-    for uid in uids:
-        u = await db.get_user(uid)
-        names[uid] = u.get("name","") if u else f"#{uid}"
+    # B3 (AUDIT): one $in query instead of one await per grade row
+    users_by_id = await db.get_users_by_ids(uids)
+    names = {uid: (users_by_id.get(uid) or {}).get("name", "") or f"#{uid}"
+             for uid in uids}
     # فهرست ترم‌ها عمداً *فیلترنشده* است تا وقتی ادمین یک ترم را انتخاب کرد
     # بقیه‌ی گزینه‌ها از منو ناپدید نشوند و راه برگشت بسته نشود.
     terms = await db.grade_terms()

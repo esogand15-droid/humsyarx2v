@@ -4,7 +4,7 @@
 - Import: بازیابی از فایل JSON
 - فقط ادمین اصلی دسترسی دارد
 """
-import os, json, logging, io, gzip
+import asyncio, os, json, logging, io, gzip
 from datetime import datetime
 from backend.bot.utils import fmt_jalali_dt, now_tehran, now_tehran_str
 from backend.core.time_utils import utc_now_iso
@@ -73,6 +73,13 @@ def _encode_backup_bytes(data: dict) -> bytes:
     """JSON → gzip bytes. فایل کوچک‌تر = جا شدن زیر سقف تلگرام + دانلود سریع‌تر."""
     raw = json.dumps(data, ensure_ascii=False, indent=2, cls=_Enc).encode('utf-8')
     return gzip.compress(raw)
+
+
+def _write_backup_gzip(path: str, data: dict) -> None:
+    """Sync gzip encode + write — caller must use asyncio.to_thread()."""
+    blob = _encode_backup_bytes(data)
+    with open(path, 'wb') as f:
+        f.write(blob)
 
 
 def _decode_backup_bytes(blob: bytes) -> dict:
@@ -751,9 +758,9 @@ async def build_full_backup_file(temp_path: str = None):
         fd, temp_path = tempfile.mkstemp(prefix="humsyar_backup_", suffix=".json.gz")
         _os.close(fd)
     data = await build_full_backup_data()
-    blob = _encode_backup_bytes(data)
-    with open(temp_path, 'wb') as f:
-        f.write(blob)
+    # A2 (AUDIT): JSON indent=2 + gzip of the whole DB is heavy CPU/disk —
+    # never run it on the shared event loop.
+    await asyncio.to_thread(_write_backup_gzip, temp_path, data)
     return temp_path, (data.get('summary') or {})
 
 

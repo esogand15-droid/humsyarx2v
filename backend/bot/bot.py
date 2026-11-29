@@ -869,6 +869,9 @@ async def mini_app_outbox_job(context: ContextTypes.DEFAULT_TYPE):
                         base.update({"status": "retry", "sent": False,
                                      "send_at": (now_utc() + timedelta(seconds=delay)).isoformat(timespec="microseconds")})
                     await coll.update_one({"_id": d["_id"]}, {"$set": base})
+                # F2 (AUDIT): pacing between recipients — 200 messages in one
+                # 20s tick must not fire as a Telegram flood burst.
+                await asyncio.sleep(0.05)
         if docs:
             logger.info(f"📤 mini_app_outbox: {len(docs)} پیام پردازش شد")
     except Exception as e:
@@ -902,6 +905,7 @@ async def subscription_expiry_job(context: ContextTypes.DEFAULT_TYPE):
                 "برای تمدید، دوباره از بخش «📚 منابع» یا «🧪 بانک سوال» اقدام کن.",
                 parse_mode='HTML', reply_markup=renew_kb
             )
+            await asyncio.sleep(0.05)  # F3 (AUDIT): pacing between recipients
         if expired:
             logger.info(f"⌛ اشتراک {len(expired)} کاربر منقضی شد")
 
@@ -922,6 +926,7 @@ async def subscription_expiry_job(context: ContextTypes.DEFAULT_TYPE):
                     parse_mode='HTML', reply_markup=renew_kb
                 )
                 await db.sub_mark_reminder_sent(s['_id'], flag)
+                await asyncio.sleep(0.05)  # F3 (AUDIT): pacing between recipients
             if expiring:
                 logger.info(f"⏳ یادآوری {days_before}روزه برای {len(expiring)} کاربر ارسال شد")
     except Exception as e:
@@ -1211,11 +1216,18 @@ async def auto_backup_job(context: ContextTypes.DEFAULT_TYPE):
         try:
             from backend.core.utils_crypto import is_encryption_enabled, encrypt_bytes
             if is_encryption_enabled():
-                with open(temp_path, 'rb') as _rf:
-                    _enc = encrypt_bytes(_rf.read())
+                # A2 (AUDIT): ~48MB read + Fernet encrypt + write on the
+                # bot loop freezes every user — run the whole block off-loop.
+                def _encrypt_file_sync(p: str):
+                    with open(p, 'rb') as _rf:
+                        result = encrypt_bytes(_rf.read())
+                    if result is not None:
+                        with open(p, 'wb') as _wf:
+                            _wf.write(result)
+                    return result
+
+                _enc = await asyncio.to_thread(_encrypt_file_sync, temp_path)
                 if _enc is not None:
-                    with open(temp_path, 'wb') as _wf:
-                        _wf.write(_enc)
                     _enc_suffix = ".enc"
                     logger.info("auto backup encrypted (Fernet)")
         except Exception as _ee:

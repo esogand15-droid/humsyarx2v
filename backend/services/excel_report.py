@@ -2,10 +2,15 @@
 📥 excel_report — ساخت فایل اکسل کامل دیتابیس.
 
 این منطق قبلاً فقط داخل admin.py (دکمه پنل ربات) بود و سمت web
-هیچ‌وقت مصرف نمی‌شد. حالا به‌صورت ماژول مشترک است تا هر دو کانال
-(پنل ربات + درخواست از مینی‌اپ از طریق صف bot_notifications)
+هیچ\u200cوقت مصرف نمی\u200cشد. حالا به\u200cصورت ماژول مشترک است تا هر دو کانال
+(پنل ربات + درخواست از مینی\u200cاپ از طریق صف bot_notifications)
 به یک خروجی یکسان برسند.
+
+⚡ A2 (AUDIT): ساخت Workbook +wb.save() یک کارِ CPU/disk سنگین است و
+روی event loop ربات (با ~۱۰۰ کاربر زنده) می\u200cنشیند. خواندنِ DB آسنکرون
+همان\u200cجا می\u200cماند؛ فقط مرحلهٔ ساخت فایل به asyncio.to_thread می\u200cرود.
 """
+import asyncio
 import io
 import logging
 from datetime import datetime
@@ -17,11 +22,8 @@ from backend.core.time_utils import now_tehran
 logger = logging.getLogger(__name__)
 
 
-async def build_database_excel():
-    """خروجی کامل دیتابیس (کاربران، تیکت‌ها، بانک سؤال) با سه شیت.
-
-    برمی‌گرداند: (buffer, filename, caption, counts_dict)
-    """
+def _build_workbook_sync(users: list, tickets: list, questions: list) -> io.BytesIO:
+    """ساخت کامل workbook — فقط از داخل asyncio.to_thread صدا زده شود."""
     import openpyxl
     from openpyxl.styles import Font, PatternFill
 
@@ -34,12 +36,11 @@ async def build_database_excel():
     ws = wb.active
     ws.title = 'کاربران'
     headers = ['آیدی', 'نام', 'شماره دانشجویی', 'گروه', 'ورودی', 'یوزرنیم',
-               'وضعیت', 'تاریخ ثبت‌نام', 'تعداد پاسخ', 'پاسخ صحیح']
+               'وضعیت', 'تاریخ ثبت\u200cنام', 'تعداد پاسخ', 'پاسخ صحیح']
     ws.append(headers)
     for cell in ws[1]:
         cell.fill = header_fill
         cell.font = header_font
-    users = await db.all_users(approved_only=False)
     for u in users:
         ws.append([
             u.get('user_id', ''), u.get('name', ''),
@@ -51,14 +52,13 @@ async def build_database_excel():
             u.get('total_answers', 0), u.get('correct_answers', 0),
         ])
 
-    # ── شیت تیکت‌ها ──
-    ws2 = wb.create_sheet('تیکت‌ها')
+    # ── شیت تیکت\u200cها ──
+    ws2 = wb.create_sheet('تیکت\u200cها')
     headers2 = ['شماره تیکت', 'کاربر', 'موضوع', 'وضعیت', 'تاریخ ثبت']
     ws2.append(headers2)
     for cell in ws2[1]:
         cell.fill = header_fill
         cell.font = header_font
-    tickets = await db.tickets.find({}).sort('created_at', -1).to_list(2000)
     for t in tickets:
         ws2.append([
             t.get('ticket_id', ''), t.get('user_name', ''), t.get('subject', ''),
@@ -73,7 +73,6 @@ async def build_database_excel():
     for cell in ws3[1]:
         cell.fill = header_fill
         cell.font = header_font
-    questions = await db.questions.find({}).to_list(5000)
     for q in questions:
         ws3.append([
             q.get('lesson', ''), q.get('topic', ''), q.get('difficulty', ''),
@@ -81,7 +80,7 @@ async def build_database_excel():
             'تأییدشده' if q.get('approved') else 'در انتظار',
         ])
 
-    # عرض خودکار ستون‌ها
+    # عرض خودکار ستون\u200cها
     for sheet in wb.worksheets:
         for col in sheet.columns:
             max_len = max(
@@ -92,6 +91,23 @@ async def build_database_excel():
     buf = io.BytesIO()
     wb.save(buf)
     buf.seek(0)
+    return buf
+
+
+async def build_database_excel():
+    """خروجی کامل دیتابیس (کاربران، تیکت\u200cها، بانک سؤال) با سه شیت.
+
+    برمی\u200cگرداند: (buffer, filename, caption, counts_dict)
+    """
+    # مرحلهٔ DB آسنکرون است؛擬似-blind awaitها پشت سر هم (نه N+1) are fine.
+    users, tickets, questions = await asyncio.gather(
+        db.all_users(approved_only=False),
+        db.tickets.find({}).sort('created_at', -1).to_list(2000),
+        db.questions.find({}).to_list(5000),
+    )
+
+    # مرحلهٔ سنگینِ CPU/disk خارج از event loop
+    buf = await asyncio.to_thread(_build_workbook_sync, users, tickets, questions)
 
     fname = f"humsyar_export_{now_tehran().strftime('%Y%m%d_%H%M')}.xlsx"
     caption = (f"📥 <b>خروجی کامل دیتابیس</b>\n"

@@ -227,6 +227,13 @@ class DBCore:
             # ثبت در settings برای /api/health/deep، و بدون crash (boot-loop نه).
             index_specs = [
                 self._index(self.users, 'user_id', unique=True, background=True),
+                # B2 (AUDIT): login uses anchored, case-insensitive regex on
+                # username/student_id — collation-backed indexes turn the
+                # COLLSCAN into an index scan without changing any query.
+                self._index(self.users, 'username', background=True,
+                            collation={'locale': 'en', 'strength': 2}),
+                self._index(self.users, 'student_id', background=True,
+                            collation={'locale': 'en', 'strength': 2}),
                 self._index(self.users, 'web_login_code', unique=True, sparse=True, background=True),
                 self._index(self.web_login_challenges, [('expires_at', 1)], expireAfterSeconds=0, background=True),
                 self._index(self.web_login_challenges, [('uid', 1), ('status', 1)], background=True),
@@ -525,6 +532,12 @@ class DBCore:
                 self._index(self.users, [('last_active', -1)], background=True),
                 self._index(self.users, [('registered_at', -1)], background=True),
                 self._index(self.notif_runs, [('started_at', -1)], background=True),
+                # B4 (AUDIT): question_bookmarks had no index at all — every
+                # bookmark screen did a COLLSCAN over the collection.
+                self._index(self.client['medicalbot']['question_bookmarks'],
+                            [('user_id', 1), ('created_at', -1)], background=True),
+                self._index(self.client['medicalbot']['question_bookmarks'],
+                            [('user_id', 1), ('question_id', 1)], unique=True, background=True),
             ]
             coros = [
                 collection.create_index(*keys, **options)
