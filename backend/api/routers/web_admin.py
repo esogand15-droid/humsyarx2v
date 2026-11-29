@@ -7113,7 +7113,7 @@ async def wa_ai_test(user=Depends(_perm("ai.manage"))):
 # ⭐ م7 — کلیدهای فال‌بک (چند کلید برای هر provider)
 # ══════════════════════════════════════════════════
 _WA_VAULT_PROVIDERS = ("gemini", "openrouter", "groq", "cerebras", "mistral",
-                       "deepseek", "nvidia", "huggingface", "together")
+                       "deepseek", "nvidia", "huggingface", "together", "web2api")
 
 
 @router.get("/ai/keys/{provider}")

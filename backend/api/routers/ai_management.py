@@ -37,7 +37,7 @@ from backend.services.ai_solver import (
 
 # ⭐ م7 — providerهای مجازِ Vault (برای endpointهای چند-کلیدی)
 _VAULT_PROVIDERS = ("gemini", "openrouter", "groq", "cerebras", "mistral",
-                    "deepseek", "nvidia", "huggingface", "together")
+                    "deepseek", "nvidia", "huggingface", "together", "web2api")
 
 from backend.database.database import db
 from backend.core.request_context import current_request_id
@@ -445,7 +445,7 @@ async def vault_set(
     admin=Depends(require_perm("ai.manage")),
 ):
     provider = provider.strip()
-    if provider not in ("gemini","openrouter","groq","cerebras","mistral","deepseek","nvidia","huggingface","together"):
+    if provider not in _VAULT_PROVIDERS:
         raise HTTPException(status_code=400, detail="provider نامعتبر")
     key = (body.api_key or "").strip()
     if not key:

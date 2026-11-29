@@ -706,8 +706,9 @@ async def web2api_provider_info(api_key: str, base_url: str | None = None,
                 mid = str(m.get('id') or '').strip()
                 if not mid:
                     continue
-                # فقط مدلهایی که پل تصویر سرو میکند (Google Flow + Nano Banana)
-                if mid.startswith(('google_flow/', 'gemini-', 'imagen-')):
+                # مدلهای تصویر سروشده توسط پل: Flow/Nano Banana و نامهای
+                # Google图像 مانند google/gemini-2.5-flash-image-preview.
+                if mid.startswith(('google_flow/', 'google/', 'gemini-', 'imagen-')):
                     models.append({
                         'id': mid,
                         'label': str(m.get('name') or m.get('displayName') or mid),
@@ -1110,6 +1111,10 @@ def _web2api_model_for(model: str, aspect_ratio: str) -> str:
     if not sep:
         head, base = '', mid
     if base.endswith(('-landspace', '-portrait')):
+        return mid
+    # فقط مدلهای با پیشوند site/ تغییر شناسه میشوند (google_flow/...).
+    # مدلهای ساده (imagen-4) و google/... دقیقاً همانطور که پل معرفی کرده ارسال میشوند.
+    if sep and head != 'google_flow':
         return mid
     if not base.startswith(_WEB2API_FLOW_IMAGE_BASES):
         return mid
@@ -1783,6 +1788,10 @@ def _detect_provider_for_model(model_id: str) -> str | None:
             if 'gemini' in m_id:
                 return 'gemini'
             return 'openrouter'
+    # 🌉 WebAI2API: site/model IDs (google_flow/..., google/...) are served by
+    # the local bridge, not by OpenRouter. Check before the generic '/' rule.
+    if mid.startswith(('google_flow/', 'google/')):
+        return 'web2api'
     if '/' in mid:
         if ':free' in mid or '/' in mid:
             return 'openrouter'
