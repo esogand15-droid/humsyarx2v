@@ -7,6 +7,7 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppBar } from '../../components/AppBar';
 import { Icon } from '../../icons';
+import { QuietLoader } from '../../components/QuietLoader';
 import {
   ai,
   aiErrorFrom,
@@ -18,6 +19,12 @@ import {
 import { ChatMessage } from './ChatMessage';
 import { Composer, type ComposerHandle } from './Composer';
 import { ConversationList } from './ConversationList';
+import {
+  peekCachedConversations,
+  peekChat,
+  saveConversations,
+  saveLastActive,
+} from './aiCache';
 import { faNum } from './dates';
 import { pickStarters } from './starters';
 import { useAiChat, type ChatMsg } from './useAiChat';
@@ -106,21 +113,22 @@ export function AiChatScreen() {
   }, []);
 
   /* ── فهرست گفتوگوها ──────────────────────────── */
-  const [convs, setConvs] = useState<AiConversation[]>([]);
-  const [convLoading, setConvLoading] = useState(true);
+  const cachedConvs = useRef(peekCachedConversations());
+  const [convs, setConvs] = useState<AiConversation[]>(cachedConvs.current.items);
+  const [convLoading, setConvLoading] = useState(cachedConvs.current.items.length === 0);
   const [convError, setConvError] = useState<string | null>(null);
-  const mainIdRef = useRef<string | null>(null);
-  const [query, setQuery] = useState('');
+  const mainIdRef = useRef<string | null>(cachedConvs.current.mainId);  const [query, setQuery] = useState('');
   const queryRef = useRef('');
   queryRef.current = query;
 
-  const fetchConvs = useCallback(async (q: string) => {
-    setConvLoading(true);
-    try {
+  const fetchConvs = useCallback(async (q: string, quiet = false) => {
+    if (!quiet) setConvLoading(true);    try {
       const r = await ai.conversations({ q, limit: 100 });
       if (queryRef.current.trim() !== q.trim()) return;
       if (r.main_conversation_id) mainIdRef.current = r.main_conversation_id;
-      setConvs((r.conversations || []).filter((c) => !c.archived));
+      const list = (r.conversations || []).filter((c) => !c.archived);
+      setConvs(list);
+      saveConversations(list, mainIdRef.current);
       setConvError(null);
     } catch (e) {
       setConvError(aiErrorFrom(e).message);
@@ -130,7 +138,9 @@ export function AiChatScreen() {
   }, []);
 
   useEffect(() => {
-    const t = window.setTimeout(() => void fetchConvs(query), query ? 250 : 0);
+    // On a revisit the cached list paints immediately; refresh quietly so no
+    // second skeleton flashes on top of the already-visible history.
+    const t = window.setTimeout(() => void fetchConvs(query, cachedConvs.current.items.length > 0), query ? 250 : 0);
     return () => window.clearTimeout(t);
   }, [query, fetchConvs]);
 
@@ -159,11 +169,15 @@ export function AiChatScreen() {
 
   const activeId = routeId ? decodeURIComponent(routeId) : null;
   useEffect(() => {
-    // بدون مسیر صریح (/ai)history مشترک با ربات را میآوریم — سوییچbetween
-    // ربات و وب همان گفتگو را ادامه میدهد. کاربر هنوز «گفتگوی جدید» دارد.
+    saveLastActive(activeId);
+  }, [activeId]);
+
+  useEffect(() => {
     const effective = activeId || mainIdRef.current;
     if ((effective || null) === chat.cid()) return;
-    void chat.load(effective || null);
+    const cached = effective ? peekChat(effective) : null;
+    if (cached && effective) chat.hydrate(effective, cached.msgs, cached.hasMore);
+    void chat.load(effective || null, Boolean(cached));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, convLoading]);
 
@@ -478,13 +492,8 @@ export function AiChatScreen() {
                 </button>
               )}
 
-              {chat.loading && (
-                <div className="aic-loading" aria-label={`در حال بارگذاری گفت${ZW}وگو`}>
-                  <span className="ds-skel ds-skel--text aic-loading__u" />
-                  <span className="ds-skel ds-skel--card" />
-                  <span className="ds-skel ds-skel--text aic-loading__u" />
-                  <span className="ds-skel ds-skel--card" />
-                </div>
+              {(chat.loading && chat.msgs.length === 0) && (
+                <QuietLoader visible label="در حال بارگذاری گفتوگو" rows={3} />
               )}
 
               {chat.loadError && (

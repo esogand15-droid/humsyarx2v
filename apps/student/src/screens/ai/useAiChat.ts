@@ -11,6 +11,7 @@ import {
   type StreamOutcome,
   type StreamStartMeta,
 } from '../../lib/ai';
+import { saveChat } from './aiCache';
 
 export type MsgStatus = 'streaming' | 'done' | 'stopped' | 'error';
 
@@ -187,29 +188,43 @@ export function useAiChat(opts: UseAiChatOptions) {
     abortRef.current?.abort();
   }, []);
 
-  const load = useCallback(async (cid: string | null) => {
+  const load = useCallback(async (cid: string | null, quiet = false) => {
     abortRef.current?.abort();
     abortRef.current = null;
     setStreaming(false);
     cidRef.current = cid;
     setLoadError(null);
     setHasMore(false);
-    setMsgs([]);
+    if (!quiet) setMsgs([]);
     if (!cid) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!quiet) setLoading(true);
     try {
       const r = await ai.messages(cid, { limit: PAGE });
       if (cidRef.current !== cid) return;
-      setMsgs((r.messages || []).map(fromHistory));
+      const next = (r.messages || []).map(fromHistory);
+      setMsgs(next);
+      saveChat(cid, next, Boolean(r.has_more));
       setHasMore(Boolean(r.has_more));
     } catch (e) {
       if (cidRef.current === cid) setLoadError(aiErrorFrom(e));
     } finally {
       if (cidRef.current === cid) setLoading(false);
     }
+  }, []);
+
+  /** Error state for one message; rollback a failed attempt without losing earlier turns. */
+  const hydrate = useCallback((cid: string, next: ChatMsg[], more: boolean) => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStreaming(false);
+    cidRef.current = cid;
+    setLoadError(null);
+    setMsgs(next);
+    setHasMore(more);
+    setLoading(true); // background refresh indicator only; the thread stays visible
   }, []);
 
   const loadOlder = useCallback(async () => {
@@ -222,6 +237,8 @@ export function useAiChat(opts: UseAiChatOptions) {
       if (cidRef.current !== cid) return;
       setMsgs((prev) => [...(r.messages || []).map(fromHistory), ...prev]);
       setHasMore(Boolean(r.has_more));
+      const all = [...(r.messages || []).map(fromHistory), ...msgsRef.current];
+      if (cid) saveChat(cid, all, Boolean(r.has_more));
     } catch {
       /* دکمه دوباره قابل زدن است */
     } finally {
@@ -247,6 +264,7 @@ export function useAiChat(opts: UseAiChatOptions) {
     regenerate,
     stop,
     load,
+    hydrate,
     loadOlder,
     append,
     patch,

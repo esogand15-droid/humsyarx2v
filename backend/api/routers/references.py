@@ -535,10 +535,10 @@ async def preview(
     user=Depends(_preview_user),
 ):
     """🌊 W8/UX-03 — استریم فایل رفرنس برای پیش‌نمایش داخل مینی‌اپ."""
-    from backend.services.media_stream import is_continuation_range
+    from backend.services.media_stream import _is_non_counted_range
     user_id = int(user["id"])
-    # 🎬 seek/بافرِ مجدد شمرده نمیشود (پلیر دهها درخواست Range میزند)
-    if not is_continuation_range(request.headers.get("range")):
+    # 🎬 seek/بافر مجدد و پروبهای تکبایتی پلیر شمرده نمیشوند (پلیر دهها Range میزند)
+    if not _is_non_counted_range(request.headers.get("range")):
         await rate_limit_user(user_id, "ref_preview", 300, 3600)
 
     item = await db.ref_get_file(file_id)

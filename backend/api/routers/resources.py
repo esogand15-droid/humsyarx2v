@@ -535,12 +535,12 @@ async def preview(
     به کلاینت داده نمی‌شود — بایت‌ها از همین سرور پروکسی می‌شوند.
     """
     from backend.api.rate_limit import rate_limit_user as _rl
-    from backend.services.media_stream import is_continuation_range
+    from backend.services.media_stream import _is_non_counted_range
 
     user_id = int(user["id"])
-    # 🎬 seek/بافرِ مجدد (Range از وسط فایل) شمرده نمیشود؛ پلیر برای
+    # 🎬 seek/بافر مجدد و پروبهای تکبایتی پلیر شمرده نمیشوند؛ پلیر برای
     # یک جلسه دهها درخواست Range میزند و قبلاً به 429 میخورد.
-    if not is_continuation_range(request.headers.get("range")):
+    if not _is_non_counted_range(request.headers.get("range")):
         await _rl(user_id, "preview", 300, 3600)
 
     item = await db.bs_get_content_item(content_id)

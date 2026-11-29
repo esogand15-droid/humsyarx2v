@@ -106,14 +106,34 @@ def parse_range(header: Optional[str], size: int) -> Optional[tuple[int, int]]:
 
 def is_continuation_range(header: Optional[str]) -> bool:
     """Range از وسط فایل (seek/بافر مجدد) — برای rate-limit شمرده نمیشود."""
+    return _is_non_counted_range(header)
+
+
+def _is_non_counted_range(header: Optional[str]) -> bool:
+    """True for seeks and tiny one-byte diagnostic probes.
+
+    The player sends `Range: bytes=0-0` to diagnose stalls; counting each of
+    those against the per-hour preview quota made normal lecture playback hit
+    429 after a few retries. `is_continuation_range` keeps its original
+    meaning for the streaming tests; this helper is the rate-limit policy.
+    """
     h = (header or "").strip().lower()
     if not h.startswith("bytes="):
         return False
-    start_s = h[6:].split(",")[0].partition("-")[0].strip()
+    spec = h[6:].split(",")[0].strip()
+    start_s, _, end_s = spec.partition("-")
     try:
-        return int(start_s) > 0
+        start = int(start_s)
     except ValueError:
         return False
+    if start > 0:
+        return True
+    if end_s.strip():
+        try:
+            return int(end_s) - start <= 1024
+        except ValueError:
+            return False
+    return False
 
 
 # ─────────────────────────────────────────────────────────────

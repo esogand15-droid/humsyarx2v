@@ -3,6 +3,7 @@
    حذف با تأیید. رشتهٔ legacy (حافظهٔ مشترک با ربات تلگرام) برچسب میگیرد و
    تغییر نام/سنجاق ندارد (سرور ۴۰۰ میدهد). */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { QuietLoader } from '../../components/QuietLoader';
 import { Icon } from '../../icons';
 import { Sheet } from '../../components/Sheet';
 import type { AiConversation } from '../../lib/ai';
@@ -170,12 +171,16 @@ export function ConversationList(p: ConversationListProps) {
       </div>
 
       <nav className="aic-hist__list" aria-label={`تاریخچهٔ گفت${ZW}وگوها`}>
-        {p.loading && p.items.length === 0 ? (
-          <div className="aic-hist__skel" aria-hidden="true">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <span key={i} className="ds-skel ds-skel--row" />
-            ))}
-          </div>
+        {p.loading ? (
+          p.items.length === 0 ? (
+            <div className="aic-hist__skel" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <span key={i} className="ds-skel ds-skel--row" />
+              ))}
+            </div>
+          ) : (
+            <QuietLoader visible label="در حال بهروزرسانی گفتوگوها" rows={2} />
+          )
         ) : p.error && p.items.length === 0 ? (
           <div className="aic-hist__empty" role="alert">
             <p>{p.error}</p>

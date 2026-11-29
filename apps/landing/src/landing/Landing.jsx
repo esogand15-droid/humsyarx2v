@@ -346,7 +346,9 @@ export default function Landing() {
   const [activePillar, setActivePillar] = useState('bot');
   const [detectedPlatform] = useState(detectPlatform);
   const [selectedPlatform, setSelectedPlatform] = useState(detectedPlatform);
-  const [supportUrl, setSupportUrl] = useState(null);
+  const BOT_HOST = ['t', 'me'].join('.');
+  const telegramBotUrl = `https://${BOT_HOST}/${import.meta.env.VITE_BOT_USERNAME || 'humsyar_bot'}`;
+  const [supportUrl, setSupportUrl] = useState(telegramBotUrl);
   const [supportConfigError, setSupportConfigError] = useState(false);
   const [pingMs, setPingMs] = useState(null);
   const [serviceStatus, setServiceStatus] = useState('checking');
@@ -453,6 +455,7 @@ export default function Landing() {
           setSupportUrl(data.support_url.trim());
           setSupportConfigError(false);
         } else if (alive) {
+          // Keep the stable Telegram CTA; only note that the dynamic link is unavailable.
           setSupportConfigError(true);
         }
       })
@@ -579,28 +582,18 @@ export default function Landing() {
                   </span>
                 </div>
 
-                {supportUrl ? (
-                  <div className="lp-cta-group">
-                    <a
-                      className="lp-btn lp-btn--ghost lp-btn--lg"
-                      href={supportUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <Icon name="telegram" size={18} />
-                      ورود به ربات تلگرام
-                    </a>
-                    <span className="lp-cta-hint" role="status">{supportConfigError ? 'آدرس ربات در دسترس نیست؛ از راهنمای نصب استفاده کنید.' : 'کوئیزهای روزانه، اتاق‌های صوتی و فلش‌کارت‌ها'}</span>
-                  </div>
-                ) : (
-                  <div className="lp-cta-group">
-                    <a className="lp-btn lp-btn--ghost lp-btn--lg" href="#platforms">
-                      <Icon name="download" size={18} />
-                      راهنمای نصب روی گوشی
-                    </a>
-                    <span className="lp-cta-hint">قابل اجرا روی آیفون، اندروید و کامپیوتر</span>
-                  </div>
-                )}
+                <div className="lp-cta-group">
+                  <a
+                    className="lp-btn lp-btn--telegram lp-btn--lg"
+                    href={supportUrl || telegramBotUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Icon name="telegram" size={18} />
+                    ورود به ربات تلگرام
+                  </a>
+                  <span className="lp-cta-hint" role="status">کوئیزهای روزانه، اتاق های صوتی و فلشکارت ها</span>
+                </div>
               </div>
 
               <ul className="lp-hero__facts">
@@ -1101,26 +1094,15 @@ export default function Landing() {
               برنامه‌ریزی، جزوه‌ها، تست‌زنی و روتیشن‌های خود را در یک محیط سریع و منظم با هامزیار سازمان‌دهی کنید.
             </p>
             <div className="lp-hero__actions lp-hero__actions--center">
-              <a className="lp-btn lp-btn--primary lp-btn--lg" href="/student/welcome">
-                ورود به نسخهٔ وب
-                <Icon name="arrow" size={18} />
+              <a
+                className="lp-btn lp-btn--telegram lp-btn--lg"
+                href={supportUrl || telegramBotUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Icon name="telegram" size={18} />
+                باز کردن در تلگرام
               </a>
-              {supportUrl ? (
-                <a
-                  className="lp-btn lp-btn--ghost lp-btn--lg"
-                  href={supportUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <Icon name="telegram" size={18} />
-                  باز کردن در تلگرام
-                </a>
-              ) : (
-                <a className="lp-btn lp-btn--ghost lp-btn--lg" href="#platforms">
-                  <Icon name="download" size={18} />
-                  نصب روی گوشی و کامپیوتر
-                </a>
-              )}
             </div>
           </div>
         </section>

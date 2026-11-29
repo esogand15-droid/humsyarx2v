@@ -1018,8 +1018,8 @@ a:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: var(--brand);
-  color: var(--on-brand);
+  background: var(--hym-role-brand-solid);
+  color: var(--hym-role-brand-on-solid);
   display: grid;
   place-items: center;
   font-weight: 700;

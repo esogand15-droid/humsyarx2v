@@ -80,6 +80,7 @@ export function Sidebar() {
           to="/me"
           end
           className="sidebar__user"
+          data-section="brand"
           aria-label={`${user?.name || 'دانشجو'} · حساب کاربری`}
           title={collapsed ? `${user?.name || 'دانشجو'} · حساب کاربری` : undefined}
         >

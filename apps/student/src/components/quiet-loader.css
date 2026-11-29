@@ -1,0 +1,49 @@
+/* Design-system styles for the shared quiet loader.
+   The spinner uses DS brand tokens; the same animation and spacing are used
+   for the AI chat thread and the conversation history. Host containers should
+   position it absolutely over their content (see .aic-loading). */
+.ds-quiet-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--hym-space-2);
+  min-height: 44px;
+  padding: var(--hym-space-2);
+  color: var(--hym-text-secondary);
+  font-size: var(--hym-fs-small);
+  font-weight: var(--hym-fw-medium);
+  animation: mo-fade-in 140ms var(--mo-ease-out) both;
+}
+.ds-quiet-loader[data-state='exit'] {
+  animation: mo-fade-out 140ms var(--mo-ease-in) both;
+}
+.ds-quiet-loader__spinner {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 2px solid var(--hym-hairline-strong);
+  border-top-color: var(--hym-role-brand-solid);
+  animation: ds-update-spin 0.9s linear infinite;
+}
+.ds-quiet-loader__label {
+  color: inherit;
+}
+.ds-quiet-loader__bars {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: var(--hym-space-1);
+}
+.ds-quiet-loader__bars > span {
+  width: 22px;
+  height: 6px;
+  border-radius: var(--hym-radius-pill);
+  background: var(--hym-hairline-strong);
+  animation: ds-update-breathe 1.2s ease-in-out infinite;
+}
+.ds-quiet-loader__bars > span:nth-child(2) { animation-delay: 160ms; }
+.ds-quiet-loader__bars > span:nth-child(3) { animation-delay: 320ms; }
+@media (prefers-reduced-motion: reduce) {
+  .ds-quiet-loader__spinner { animation-duration: 3s; }
+  .ds-quiet-loader__bars > span { animation: none; }
+}

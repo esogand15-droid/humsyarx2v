@@ -83,7 +83,7 @@ async function probe(url: string): Promise<Fail> {
   const timer = ctrl ? window.setTimeout(() => ctrl.abort(), 5000) : 0;
   try {
     const res = await fetch(url, {
-      headers: { Range: 'bytes=0-0' },
+      headers: { Range: 'bytes=0-0', 'X-Media-Probe': '1' },
       credentials: 'same-origin',
       cache: 'no-store',
       signal: ctrl?.signal,

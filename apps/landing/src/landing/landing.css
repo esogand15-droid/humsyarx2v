@@ -2022,3 +2022,28 @@ html[data-theme="light"] {
 @media (prefers-reduced-motion: reduce) {
   .lp-btn:active { transform: none; }
 }
+/* Telegram CTA — stable identity, distinct from the neutral ghost buttons.
+   Uses existing brand tokens so both themes stay in sync; no async state flip. */
+.lp-btn--telegram {
+  background: var(--lp-header-cta-bg);
+  border-color: var(--lp-header-cta-border);
+  color: var(--lp-header-cta-fg);
+  gap: 10px;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.18);
+}
+.lp-btn--telegram svg {
+  color: var(--lp-brand);
+}
+.lp-btn--telegram:hover {
+  background: var(--lp-brand);
+  border-color: var(--lp-brand);
+  color: var(--lp-on-brand);
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.28);
+}
+.lp-btn--telegram:hover svg {
+  color: var(--lp-on-brand);
+}
+.lp-btn--telegram:active {
+  transform: translateY(1px);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+}

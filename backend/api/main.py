@@ -1157,16 +1157,23 @@ async def _spa_cache_headers(request, call_next):
 @app.middleware("http")
 async def _w1_rate_limit(request, call_next):
     if _rl_check_global is not None:
-        try:
-            await _rl_check_global(request)
-        except Exception as e:
-            # rate limited → return 429 (preserves Retry-After header)
-            from fastapi import HTTPException as _HE
-            if isinstance(e, _HE) and getattr(e, "status_code", None) == 429:
-                from fastapi.responses import JSONResponse as _JR
-                return _JR(status_code=429, content={"detail": "rate_limited"}, headers=getattr(e, "headers", None) or {"Retry-After": "60"})
-            # other errors → fail-open
-            pass
+        # Media byte streams already have a per-user hourly limiter at the
+        # router level. Counting them again against the shared 120/min IP
+        # bucket made one student's lecture playback exhaust the bucket for
+        # everyone behind the same NAT/CGNAT and surface false 429 errors.
+        # Browsers issue many Range requests per playback, so exclude them.
+        path = request.url.path or ""
+        if not path.startswith(("/api/resources/preview/", "/api/references/preview/")):
+            try:
+                await _rl_check_global(request)
+            except Exception as e:
+                # rate limited → return 429 (preserves Retry-After header)
+                from fastapi import HTTPException as _HE
+                if isinstance(e, _HE) and getattr(e, "status_code", None) == 429:
+                    from fastapi.responses import JSONResponse as _JR
+                    return _JR(status_code=429, content={"detail": "rate_limited"}, headers=getattr(e, "headers", None) or {"Retry-After": "60"})
+                # other errors → fail-open
+                pass
     return await call_next(request)
 
 
