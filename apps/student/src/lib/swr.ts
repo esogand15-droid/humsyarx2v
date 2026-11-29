@@ -5,16 +5,35 @@
    Cleared on sign-out so the next account never sees the previous one's data. */
 
 const PREFIX = 'hy-swr:';
-const mem = new Map<string, unknown>();
+/** G4 (AUDIT): entries expire and the sessionStorage mirror is size-capped —
+   a long-lived tab must not accumulate unbounded stale screen data. */
+const DEFAULT_TTL_MS = 5 * 60 * 1000;
+const MAX_KEYS = 120;
+const MAX_JSON_BYTES = 256 * 1024;
+
+type Entry = { v: unknown; t: number };
+const mem = new Map<string, Entry>();
+
+function fresh<T>(e: Entry | undefined): T | undefined {
+  if (!e) return undefined;
+  if (Date.now() - e.t > DEFAULT_TTL_MS) return undefined;
+  return e.v as T;
+}
 
 export function peek<T>(key: string): T | undefined {
-  if (mem.has(key)) return mem.get(key) as T;
+  const hit = fresh<T>(mem.get(key));
+  if (hit !== undefined) return hit;
+  if (mem.has(key)) mem.delete(key); // expired — drop it before hitting storage
   try {
     const raw = sessionStorage.getItem(PREFIX + key);
     if (raw) {
-      const value = JSON.parse(raw) as T;
-      mem.set(key, value);
-      return value;
+      const parsed = JSON.parse(raw) as Entry;
+      const value = fresh<T>(parsed && typeof parsed === 'object' ? parsed : undefined);
+      if (value !== undefined) {
+        mem.set(key, { v: value, t: parsed.t });
+        return value;
+      }
+      sessionStorage.removeItem(PREFIX + key);
     }
   } catch {
     /* storage blocked or corrupt entry: behave as a cold cache */
@@ -23,9 +42,19 @@ export function peek<T>(key: string): T | undefined {
 }
 
 export function put<T>(key: string, value: T): T {
-  mem.set(key, value);
+  const entry: Entry = { v: value, t: Date.now() };
+  mem.delete(key);
+  mem.set(key, entry);
+  while (mem.size > MAX_KEYS) {
+    const oldest = mem.keys().next();
+    if (oldest.done) break;
+    mem.delete(oldest.value);
+    try { sessionStorage.removeItem(PREFIX + oldest.value); } catch { /* ignore */ }
+  }
   try {
-    sessionStorage.setItem(PREFIX + key, JSON.stringify(value));
+    const json = JSON.stringify(entry);
+    if (json.length <= MAX_JSON_BYTES) sessionStorage.setItem(PREFIX + key, json);
+    else sessionStorage.removeItem(PREFIX + key); // too big for the mirror — memory still serves it
   } catch {
     /* quota or private mode: memory cache still works */
   }

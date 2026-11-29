@@ -54,6 +54,12 @@ export function EmbeddedAiStudyPanel({ fileId, bookletName, page }: Props) {
   const composerRef = useRef<ComposerHandle>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [status, setStatus] = useState<AiStatus | null>(null);
+  // G1 (AUDIT): local preview blob URLs — revoked on unmount / conversation switch.
+  const pendingBlobUrls = useRef<Set<string>>(new Set());
+  useEffect(() => () => {
+    pendingBlobUrls.current.forEach((u) => URL.revokeObjectURL(u));
+    pendingBlobUrls.current.clear();
+  }, []);
 
   const refreshStatus = useCallback(() => {
     ai.status()
@@ -151,11 +157,15 @@ export function EmbeddedAiStudyPanel({ fileId, bookletName, page }: Props) {
     stickRef.current = true;
     const now = new Date().toISOString();
     const tag = kind === 'pdf' ? `[PDF مرجع: ${file.name}]` : kind === 'audio' ? `[فایل صوتی: ${file.name}]` : `[تصویر: ${file.name}]`;
+    // G1 (AUDIT): revoke the local blob URL when the message list is replaced
+    // (conversation switch / unload) — callers pass a preview URL, never a server URL.
+    const previewUrl = kind === 'image' ? URL.createObjectURL(file) : undefined;
+    if (previewUrl) pendingBlobUrls.current.add(previewUrl);
     chat.append([
       {
         role: 'user',
         text: prompt.trim() ? `${tag}\n${prompt.trim()}` : tag,
-        image: kind === 'image' ? URL.createObjectURL(file) : undefined,
+        image: previewUrl,
         at: now,
         status: 'done',
       },

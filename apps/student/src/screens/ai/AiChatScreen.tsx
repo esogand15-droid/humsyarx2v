@@ -72,6 +72,12 @@ export function AiChatScreen() {
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<ComposerHandle>(null);
+  // G1 (AUDIT): local preview blob URLs from the composer — revoked on unmount.
+  const pendingBlobUrls = useRef<Set<string>>(new Set());
+  useEffect(() => () => {
+    pendingBlobUrls.current.forEach((u) => URL.revokeObjectURL(u));
+    pendingBlobUrls.current.clear();
+  }, []);
   useChatViewport(rootRef);
 
   /* گفت‌وگوی صوتی زنده داخل همین صفحه (گوی بالای نوار نوشتن)؛ ?voice=1 از جاهای دیگر بازش می‌کند. */
@@ -344,11 +350,14 @@ export function AiChatScreen() {
     const now = new Date().toISOString();
     const tag = kind === 'pdf' ? `[PDF مرجع: ${file.name}]` : kind === 'audio' ? `[فایل صوتی: ${file.name}]` : `[تصویر: ${file.name}]`;
     const userDisplay = prompt.trim() ? `${tag}\n${prompt.trim()}` : tag;
+    // G1 (AUDIT): track the local preview URL for revocation on unmount.
+    const previewUrl = kind === 'image' ? URL.createObjectURL(file) : undefined;
+    if (previewUrl) pendingBlobUrls.current.add(previewUrl);
     chat.append([
       {
         role: 'user',
         text: userDisplay,
-        image: kind === 'image' ? URL.createObjectURL(file) : undefined,
+        image: previewUrl,
         at: now,
         status: 'done',
       },

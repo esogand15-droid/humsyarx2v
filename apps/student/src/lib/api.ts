@@ -77,13 +77,26 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     init?.headers instanceof Headers
       ? init.headers
       : { ...baseHeaders, ...(init?.headers as Record<string, string> | undefined) };
+  // G2 (AUDIT): never hang forever on a stalled request. A caller-supplied
+  // signal (e.g. SSE / long upload) wins; everything else gets a 30s deadline.
+  const timeoutSignal =
+    typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+      ? AbortSignal.timeout(30_000)
+      : null;
+  let timedOut = false;
+  timeoutSignal?.addEventListener('abort', () => { timedOut = true; });
   try {
     res = await fetch(url, {
       credentials: 'same-origin',
       ...init,
+      signal: init?.signal ?? timeoutSignal ?? undefined,
       headers: mergedHeaders,
     });
-  } catch {
+  } catch (err) {
+    if (timedOut || (err instanceof DOMException && err.name === 'TimeoutError')) {
+      throw new ApiError('timeout', 0, true);
+    }
+    if (init?.signal?.aborted) throw err;
     // No network. In production: an honest error (offline), never fake data.
     if (import.meta.env.DEV) {
       const fallback = await devMock<T>(path, init, false);
@@ -293,6 +306,7 @@ export type {
 /** پیام فارسی هر کد خطا — یک نگاشت واحد، نه متن پراکنده در کامپوننت‌ها. */
 export const ERROR_TEXT: Record<string, string> = {
   offline: 'اتصال به سرور برقرار نشد. اینترنت را بررسی کن و دوباره تلاش کن.',
+  timeout: 'سرور خیلی طول کشید تا جواب بدهد — کمی بعد دوباره تلاش کن.',
   identifier_invalid: 'شناسه معتبر نیست. یوزرنیم تلگرام یا شمارهٔ دانشجویی را وارد کن.',
   code_format: 'کد باید ۶ رقم باشد.',
   code_invalid: 'کد درست نیست. دوباره بررسی کن.',

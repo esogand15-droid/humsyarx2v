@@ -38,18 +38,44 @@ export const formatClock = (ms: number) => {
   return fa(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 };
 
-// ── Audio cache: one blob URL per note, shared by every pin and kept for the session ──
+// ── Audio cache: one blob URL per note, shared by every pin ──
+// G3 (AUDIT): bounded LRU (20 entries) — a long reading session with many voice
+// pins must not leak one object-URL per note forever. Eviction revokes the URL
+// only when no audio element is using it (currentAudio check below).
+const VOICE_CACHE_MAX = 20;
 const audioUrls = new Map<string, Promise<string>>();
 let currentAudio: HTMLAudioElement | null = null;
+let currentAudioUrl: string | null = null;
+
+function revokeVoiceUrl(url: string): void {
+  if (url === currentAudioUrl) return; // still playing — revoke on next eviction
+  try { URL.revokeObjectURL(url); } catch { /* already revoked */ }
+}
+
+function touchVoice(voiceId: string, p: Promise<string>): void {
+  audioUrls.delete(voiceId);
+  audioUrls.set(voiceId, p);
+  while (audioUrls.size > VOICE_CACHE_MAX) {
+    const oldest = audioUrls.keys().next();
+    if (oldest.done) break;
+    const [id, oldPromise] = [oldest.value, audioUrls.get(oldest.value)];
+    audioUrls.delete(id);
+    oldPromise?.then(revokeVoiceUrl).catch(() => undefined);
+  }
+}
 
 export function seedVoiceAudio(voiceId: string, blob: Blob): void {
-  audioUrls.set(voiceId, Promise.resolve(URL.createObjectURL(blob)));
+  touchVoice(voiceId, Promise.resolve(URL.createObjectURL(blob)));
 }
 
 /** A local recording that reached the server keeps playing from the blob already in memory. */
 export function shareVoiceAudio(fromId: string, toId: string): void {
   const p = audioUrls.get(fromId);
-  if (p) audioUrls.set(toId, p);
+  if (p) {
+    touchVoice(toId, p);
+    audioUrls.delete(fromId); // share the single URL, don't keep two LRU slots
+    audioUrls.set(toId, p);
+  }
 }
 
 function loadVoiceAudio(voiceId: string): Promise<string> {
@@ -63,6 +89,10 @@ function loadVoiceAudio(voiceId: string): Promise<string> {
       .then((b) => URL.createObjectURL(b));
     audioUrls.set(voiceId, p);
     p.catch(() => audioUrls.delete(voiceId));
+  } else {
+    // LRU: a re-tapped note becomes the most-recently used entry
+    audioUrls.delete(voiceId);
+    audioUrls.set(voiceId, p);
   }
   return p;
 }
@@ -332,6 +362,7 @@ function VoicePin({ note, width, height, onMove, onDelete, onRetry }: PinProps) 
   const play = (a: HTMLAudioElement) => {
     if (currentAudio && currentAudio !== a) currentAudio.pause();
     currentAudio = a;
+    currentAudioUrl = a.src;
     a.play().catch(() => setState('idle'));
   };
 
