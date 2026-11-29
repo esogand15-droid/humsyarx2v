@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, errText } from '../api.js';
-import { B, DataTable, Confirm, Switch, PageHeader, toast, Empty, Loading, FaDateTime } from '../ui.jsx';
+import { B, DataTable, Confirm, Switch, PageHeader, toast, Empty, ErrorState, Loading, FaDateTime } from '../ui.jsx';
 
 // 🌱 W13 / 💳 W14 — مدیریت رشد: دعوت‌ها + پیگیری پرداخت نیمه‌تمام.
 // همه‌چیز config-driven است؛ پیش‌فرض هر دو کلید خاموش.
@@ -58,6 +58,7 @@ function useGrowthConfig() {
 function ReferralTab() {
   const { cfg, err, busy, save } = useGrowthConfig();
   const [stats, setStats] = useState(null);
+  const [statsErr, setStatsErr] = useState('');
   const [rows, setRows] = useState(null);
   const [total, setTotal] = useState(0);
   const [fStatus, setFStatus] = useState('');
@@ -67,7 +68,9 @@ function ReferralTab() {
   const limit = 20;
 
   const loadStats = async () => {
-    try { setStats((await api.growthStats()).referral); } catch { /* بعداً */ }
+    setStatsErr('');
+    try { setStats((await api.growthStats()).referral); }
+    catch (e) { setStatsErr(errText(e)); }
   };
   const loadRows = async (s = skip) => {
     try {
@@ -78,7 +81,7 @@ function ReferralTab() {
   useEffect(() => { loadStats(); }, []);
   useEffect(() => { setSkip(0); loadRows(0); }, [fStatus]);
 
-  if (err) return <div className="panel panel-pad">❌ {err}</div>;
+  if (err) return <ErrorState error={err} onRetry={load} />;
   if (!cfg) return <Loading />;
   const ref = cfg.ref || {};
   const setRef = (patch) => save({ ref: { ...ref, ...patch } });
@@ -96,11 +99,13 @@ function ReferralTab() {
   return <>
     <div className="panel panel-pad" style={{ marginBottom: 12 }}>
       <div className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
+        {statsErr ? <ErrorState error={statsErr} onRetry={loadStats} /> : <>
         <Stat label="کل دعوت‌ها" value={stats?.total} />
         <Stat label="شمرده‌شده" value={stats?.counted} />
         <Stat label="مشکوک" value={stats?.flagged} />
         <Stat label="سقفی" value={stats?.capped} />
         <Stat label="اولین خریدها" value={stats?.first_buys} />
+        </>}
       </div>
     </div>
 
@@ -170,10 +175,16 @@ function ReferralTab() {
 }
 
 function DunningTab() {
-  const { cfg, err, busy, save } = useGrowthConfig();
+  const { cfg, err, busy, save, load } = useGrowthConfig();
   const [stats, setStats] = useState(null);
-  useEffect(() => { api.growthStats().then((r) => setStats(r.dunning)).catch(() => {}); }, []);
-  if (err) return <div className="panel panel-pad">❌ {err}</div>;
+  const [statsErr, setStatsErr] = useState('');
+  const loadStats = async () => {
+    setStatsErr('');
+    try { setStats((await api.growthStats()).dunning); }
+    catch (e) { setStatsErr(errText(e)); }
+  };
+  useEffect(() => { loadStats(); }, []);
+  if (err) return <ErrorState error={err} onRetry={load} />;
   if (!cfg) return <Loading />;
   const dun = cfg.dun || {};
   const setDun = (patch) => save({ dun: { ...dun, ...patch } });
@@ -181,10 +192,12 @@ function DunningTab() {
   return <>
     <div className="panel panel-pad" style={{ marginBottom: 12 }}>
       <div className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
+        {statsErr ? <ErrorState error={statsErr} onRetry={loadStats} /> : <>
         <Stat label="در انتظار فعلی" value={stats?.pending_now} />
         <Stat label="یادآوری‌شده" value={stats?.reminded} />
         <Stat label="کلیک ادامه پرداخت" value={stats?.clicks} />
         <Stat label="پرداخت بعد از یادآوری" value={stats?.paid_after_reminder} />
+        </>}
       </div>
       <div className="muted" style={{ marginTop: 8 }}>«پرداخت بعد از یادآوری» تقریبی است: رسیدهایی که یادآوری گرفته‌اند و بعد تأیید شده‌اند.</div>
     </div>

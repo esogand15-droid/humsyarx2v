@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { api, errText } from '../api.js';
-import { B, PageHeader, toast } from '../ui.jsx';
+import { B, Confirm, PageHeader, toast } from '../ui.jsx';
 
 const CAPABILITIES = [
   { key: 'questions', icon: '🧪', title: 'درون‌ریزی سؤال', desc: 'Parse → Validate → Preview → Confirm با گزارش ردیف‌های نامعتبر', go: '/questions?create=1', perms: ['questions.review', 'questions.review_scoped'] },
@@ -11,6 +11,7 @@ const CAPABILITIES = [
 
 export default function TransferCenter({ me, go }) {
   const [busy, setBusy] = useState('');
+  const [confirm, setConfirm] = useState('');
   const has = (...keys) => !!me?.is_owner || keys.some(k => (me?.perms || []).includes(k));
   const excel = async () => {
     setBusy('excel');
@@ -26,8 +27,8 @@ export default function TransferCenter({ me, go }) {
   };
   return <>
     <PageHeader title="مرکز انتقال داده" description="نقطه ورود یکپارچه برای import/exportهای واقعی و scope-aware؛ بدون بارگیری کامل dataset در مرورگر"
-      actions={<>{has('backup.manage') && <button className="btn" disabled={!!busy} onClick={backup}>{busy === 'backup' ? '⏳' : '💾 JSON کامل'}</button>}
-        {has('backup.manage') && <button className="btn primary" disabled={!!busy} onClick={excel}>{busy === 'excel' ? '⏳' : '📑 Excel کامل'}</button>}</>} />
+      actions={<>{has('backup.manage') && <button className="btn" disabled={!!busy} onClick={() => setConfirm('backup')}>{busy === 'backup' ? '⏳' : '💾 JSON کامل'}</button>}
+        {has('backup.manage') && <button className="btn primary" disabled={!!busy} onClick={() => setConfirm('excel')}>{busy === 'excel' ? '⏳' : '📑 Excel کامل'}</button>}</>} />
     <div className="grid g2">
       {CAPABILITIES.filter(c => has(...c.perms)).map(c => <button key={c.key} className="panel panel-pad transfer-card" onClick={() => go(c.go)}>
         <span className="transfer-icon">{c.icon}</span><span style={{ flex: 1, textAlign: 'right' }}><b>{c.title}</b><span className="muted">{c.desc}</span></span><B kind="acc">بازکردن ‹</B>
@@ -41,5 +42,9 @@ export default function TransferCenter({ me, go }) {
         <div><B kind="acc">Audit</B><p className="muted">ثبت نمره، سؤال، خروجی و پشتیبان در همان audit مشترک ثبت می‌شوند.</p></div>
       </div>
     </div>
+    {confirm && <Confirm
+      text={confirm === 'backup' ? 'پشتیبان JSON کامل ساخته و از طریق ربات ارسال می‌شود. ادامه؟' : 'خروجی Excel کامل ساخته و از طریق ربات ارسال می‌شود. ادامه؟'}
+      onYes={() => { const run = confirm === 'backup' ? backup : excel; setConfirm(''); run(); }}
+      onNo={() => setConfirm('')} />}
   </>;
 }

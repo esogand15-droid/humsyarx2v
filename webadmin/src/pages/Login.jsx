@@ -38,10 +38,13 @@ export default function Login({ onDone }) {
 
         {step === 1 ? (
           <>
-            <input className="inp" style={{ width: '100%', marginBottom: 10, textAlign: 'center' }}
-                   placeholder="آیدی عددی تلگرام یا @username"
-                   value={ident} onChange={e => setIdent(e.target.value)}
-                   onKeyDown={e => e.key === 'Enter' && send()} />
+            <label className="fld" style={{ marginBottom: 10 }}>
+              <span>شناسه تلگرام</span>
+              <input className="inp" style={{ width: '100%', textAlign: 'center' }} dir="auto"
+                     placeholder="آیدی عددی یا @username" autoComplete="username"
+                     value={ident} onChange={e => setIdent(e.target.value)}
+                     onKeyDown={e => e.key === 'Enter' && send()} />
+            </label>
             <button className="btn primary" style={{ width: '100%' }} disabled={busy} onClick={send}>
               {busy ? '…' : '📩 ارسال کد ورود'}
             </button>
@@ -49,10 +52,13 @@ export default function Login({ onDone }) {
         ) : (
           <>
             <p className="sub">کد ۶ رقمی به تلگرام شما ارسال شد (اعتبار ۵ دقیقه)</p>
-            <input className="inp otp-inp" maxLength={6} dir="ltr"
-                   placeholder="——————" value={code}
-                   onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
-                   onKeyDown={e => e.key === 'Enter' && verify()} />
+            <label className="fld">
+              <span>کد ورود</span>
+              <input className="inp otp-inp" maxLength={6} dir="ltr" inputMode="numeric" autoComplete="one-time-code"
+                     placeholder="——————" value={code}
+                     onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
+                     onKeyDown={e => e.key === 'Enter' && verify()} />
+            </label>
             <button className="btn primary" style={{ width: '100%', marginTop: 10 }}
                     disabled={busy} onClick={verify}>
               {busy ? '…' : '🔐 ورود'}

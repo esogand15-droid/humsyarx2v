@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, errText } from '../api.js';
-import { B, DataTable, Empty, Loading, PageHeader, toast } from '../ui.jsx';
+import { B, DataTable, Empty, ErrorState, Loading, PageHeader, toast } from '../ui.jsx';
 
 const fa = n => Number(n ?? 0).toLocaleString('fa-IR');
 
@@ -14,15 +14,16 @@ export default function PendingImages() {
   const [bulkFiles, setBulkFiles] = useState([]);
   const [bulkReport, setBulkReport] = useState(null);
   const [noPerm, setNoPerm] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   const load = async () => {
-    setRows(null); setNoPerm(false);
+    setRows(null); setNoPerm(false); setLoadError('');
     try {
       const data = await api.pendingImages({ job_id: jobId || undefined, limit: 100 });
       setRows(data.items || []); setTotal(data.total || 0);
     } catch (e) {
       if (e.status === 403) { setNoPerm(true); setRows([]); }
-      else toast(errText(e), 'err');
+      else { setLoadError(errText(e)); setRows([]); }
     }
   };
 
@@ -65,7 +66,7 @@ export default function PendingImages() {
       <button className="btn" onClick={load}>↻ تازه‌سازی</button>
     </>} />
     {noPerm && <div className="panel panel-pad"><B kind="bad">دسترسی محدود</B><p className="muted">این صفحه فقط برای مالک (مجوز درون‌ریزی) است.</p></div>}
-    {!rows ? <Loading /> : rows.length === 0 && !noPerm ? <Empty icon="🖼" text="صف خالی است — همه تصاویر وصل‌اند 🎉" /> : <>
+    {loadError ? <ErrorState error={loadError} onRetry={load} /> : !rows ? <Loading /> : rows.length === 0 && !noPerm ? <Empty icon="🖼" text="صف خالی است — همه تصاویر وصل‌اند 🎉" /> : <>
       <div className="muted" style={{ marginBottom: 8 }}>⏳ {fa(total)} سؤال منتظر تصویر</div>
       <DataTable columns={columns} rows={rows} rowKey="id" />
     </>}

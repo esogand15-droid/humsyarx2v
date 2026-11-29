@@ -39,14 +39,14 @@ export default function DlqCenter({ canManage = false }) {
       toast(`${label}: ${fa(n)} پیام`, n ? 'ok' : 'warn');
       load();
     } catch (e) {
-      toast(errText(e), 'bad');
+      toast(errText(e), 'err');
     } finally {
       setBusy(false);
       setConfirm(null);
     }
   };
 
-  if (err) return <ErrorState msg={err} onRetry={load} />;
+  if (err) return <ErrorState error={err} onRetry={load} />;
   if (!data) return <Loading rows={3} />;
 
   const items = data.items || [];

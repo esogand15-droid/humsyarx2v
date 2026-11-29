@@ -106,7 +106,7 @@ export default function HealthCenter() {
   }, [auto, load]);
 
   if (err && !data) return <ErrorState error={err} onRetry={load} />;
-  if (!data) return <Loading rows={3} variant="cards" label="در حال سنجش سلامت" />;
+  if (!data) return <Loading rows={3} label="در حال سنجش سلامت" />;
 
   const bot = data.bot || {};
   const hb = bot.heartbeat || {};
