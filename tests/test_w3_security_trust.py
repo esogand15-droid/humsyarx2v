@@ -108,16 +108,6 @@ class W3StaticTests(unittest.TestCase):
         admin = read("api", "routers", "web_admin.py")
         self.assertIn('"approved_discount_overrun"', admin)
 
-    def test_wallet_unwrap_fixed(self):
-        sub = read("miniapp", "src", "pages", "Me", "Subscription.jsx")
-        self.assertIn(
-            "api.get('/api/subscription/wallet').then((r) => r.data)", sub)
-        self.assertIn("r?.data?.items", sub)
-        prof = read("miniapp", "src", "pages", "Me", "Profile.jsx")
-        self.assertIn(
-            "api.get('/api/subscription/wallet').then((r) => r.data)", prof)
-
-
 class W3MockTests(unittest.TestCase):
     """بدون DB: reverse در mock + رفتار 429."""
 

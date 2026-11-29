@@ -28,9 +28,9 @@ const TABS = [
 ] as const;
 
 const REACTIONS: Array<{ kind: 'clap' | 'fire' | 'crown'; label: string }> = [
-  { kind: 'clap', label: '👏 تشویق' },
-  { kind: 'fire', label: '🔥 عالی' },
-  { kind: 'crown', label: '👑 طلایی' },
+  { kind: 'clap', label: 'تشویق' },
+  { kind: 'fire', label: 'عالی' },
+  { kind: 'crown', label: 'طلایی' },
 ];
 
 export function LeaderboardScreen({ embedded = false }: { embedded?: boolean } = {}) {

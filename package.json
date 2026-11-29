@@ -5,7 +5,7 @@
   "scripts": {
     "build:student": "npm --prefix apps/student run build",
     "build:admin": "npm --prefix webadmin run build",
-    "build:miniapp": "npm --prefix miniapp run build",
-    "build": "npm run build:student && npm run build:admin && npm run build:miniapp"
+    "build:landing": "npm --prefix apps/landing run build",
+    "build": "npm run build:student && npm run build:admin && npm run build:landing"
   }
 }

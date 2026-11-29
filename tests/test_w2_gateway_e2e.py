@@ -85,29 +85,7 @@ class GatewayStaticTests(unittest.TestCase):
         self.assertIn("user_id", block)
         self.assertIn("متعلق به شما نیست", block)
 
-    def test_miniapp_hook_and_landing(self):
-        hook = read("miniapp", "src", "hooks", "useZarinpalPay.js")
-        for token in ("zarinpal/request", "zarinpal/topup",
-                      "zarinpal/verify", "gateway-status",
-                      "humsyar_zp_pending", "openExternalLink"):
-            self.assertIn(token, hook, f"هوک {token} را ندارد")
-        page = read("miniapp", "src", "pages", "Payment", "Verify.jsx")
-        # لندینگ بدون احراز هویت verify نمی‌کند
-        self.assertIn("getInitData", page)
-        self.assertIn("hasAuth", page)
-        self.assertIn("/zarinpal/verify", page)
-        app = read("miniapp", "src", "App.jsx")
-        self.assertIn('/payment/verify', app)
-        page_sub = read("miniapp", "src", "pages", "Me", "Subscription.jsx")
-        for token in ("useZarinpalPay", "useGatewayStatus",
-                      "پرداخت آنلاین (زرین‌پال)", "شارژ آنی با درگاه",
-                      "پرداخت کردم، بررسی کن", "zarinpal_pending"):
-            self.assertIn(token, page_sub, f"Subscription ‏{token} را ندارد")
 
-    def test_telegram_open_link_helper(self):
-        src = read("miniapp", "src", "lib", "telegram.js")
-        self.assertIn("openExternalLink", src)
-        self.assertIn("openLink", src)
 
 
 class ZarinpalMockTests(unittest.TestCase):

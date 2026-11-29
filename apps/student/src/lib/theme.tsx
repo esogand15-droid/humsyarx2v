@@ -61,7 +61,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       document.documentElement.classList.remove('dark');
     }
     localStorage.setItem(KEY, mode);
-    // index.html ships a light/dark pair of theme-color metas; a manual theme overrides the OS, so set both.
+    // index.html ships a light/dark pair of theme-color metas; halaman bootstrap
+    // (همان کلید humsyar.theme و themeParams تلگرام) را اینجا هم دنبال میکند.
     const pageBg = resolved === 'dark' ? '#0B0F19' : '#F8FAFC';
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', pageBg));
   }, [mode, resolved]);

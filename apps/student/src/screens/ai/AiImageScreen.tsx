@@ -256,7 +256,7 @@ export function AiImageScreen() {
             <img src={result.fileUrl} alt={trimmed || 'تصویر ساخته‌شده هوشیار'} />
           </div>
           <p className="ais-sub" style={{ textAlign: 'center' }}>
-            ⚠️ تصویر تولیدشده با هوش مصنوعی است؛ برای مرجع علمی استفاده نشود.
+            تصویر تولیدشده با هوش مصنوعی است؛ برای مرجع علمی استفاده نشود.
           </p>
 
           <div className="ais-actions">

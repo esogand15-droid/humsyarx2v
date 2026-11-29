@@ -87,45 +87,6 @@ class WebadminJalaliContracts(unittest.TestCase):
         self.assertNotIn('f"{h}h {m}m"', src)
 
 
-class MiniappJalaliContracts(unittest.TestCase):
-    def test_format_helpers_exist(self):
-        src = read('miniapp', 'src', 'lib', 'format.js')
-        for token in ('export const faDate', 'export const faDateTime',
-                      'export const faDayMonth', 'export const faTime',
-                      "timeZone: 'Asia/Tehran'"):
-            self.assertIn(token, src)
-
-    def test_no_raw_created_at_renders(self):
-        for page in (('pages', 'Admin', 'AiAdmin.jsx'),
-                     ('pages', 'Learn', 'MyQuestions.jsx'),
-                     ('pages', 'Admin', 'AdminOperations.jsx')):
-            src = read('miniapp', 'src', *page)
-            self.assertNotIn('{report.created_at}', src)
-            self.assertNotIn('{item.created_at}', src)
-            self.assertNotIn('{item.at}', src)
-
-    def test_fixed_renders_use_helpers(self):
-        self.assertIn('faDateTime(report.created_at)',
-                      read('miniapp', 'src', 'pages', 'Admin', 'AiAdmin.jsx'))
-        self.assertIn('faDate(item.created_at)',
-                      read('miniapp', 'src', 'pages', 'Learn', 'MyQuestions.jsx'))
-        self.assertIn('faDateTime(item.at)',
-                      read('miniapp', 'src', 'pages', 'Admin', 'AdminOperations.jsx'))
-
-    def test_dashboard_exams_jalali(self):
-        src = read('miniapp', 'src', 'pages', 'Dashboard', 'index.jsx')
-        self.assertIn('faDate(exam.date)', src)
-        self.assertIn('faTime(exam.time)', src)
-        self.assertIn('faNum(days)', src)
-        self.assertNotIn('{exam.date ||', src)
-
-    def test_schedule_admin_jalali(self):
-        src = read('miniapp', 'src', 'pages', 'Admin', 'AcademicScheduleAdmin.jsx')
-        self.assertIn('faTime(form.time)', src)
-        self.assertIn('faDate(item.date)', src)
-        self.assertNotIn('⏰ {form.time} تا {form.end_time}', src)
-
-
 class BotJalaliContracts(unittest.TestCase):
     def test_subscription_activation_jalali(self):
         src = read('subscription.py')

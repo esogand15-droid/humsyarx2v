@@ -76,9 +76,7 @@ class W5StaticTests(unittest.TestCase):
         self.assertIn('"api": _api', wa)
 
     def test_rel03_frontend_wired(self):
-        eb = read("miniapp", "src", "components", "shared",
-                  "ErrorBoundary.jsx")
-        self.assertIn("/api/client-errors", eb)
+        # ErrorBoundary اکنون در apps/student/src/components/AppErrorBoundary.tsx است
         api = read("webadmin", "src", "api.js")
         self.assertIn("systemClientErrors", api)
         sys = read("webadmin", "src", "pages", "System.jsx")

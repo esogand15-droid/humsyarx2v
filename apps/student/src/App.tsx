@@ -4,6 +4,7 @@ import { Suspense, lazy, useEffect } from 'react';
 import { Shell } from './layout/Shell';
 import { sectionFor } from './layout/section';
 import { LoginScreen } from './screens/LoginScreen';
+import { useVirtualKeyboard } from './lib/motion';
 import { BlockedScreen, PendingScreen, SplashScreen } from './screens/GateScreens';
 import { useSession } from './lib/session';
 import { SessionExpiredBanner } from './components/SessionExpiredBanner';
@@ -165,6 +166,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 
 export function App() {
   const { status } = useSession();
+  useVirtualKeyboard();
 
   // Warm the main screen chunks once idle ONLY for signed-in active sessions so
   // unauthenticated /welcome or /login visitors do not download protected screen bundles.

@@ -24,7 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = ROOT / "api" / "main.py"
-MINI = ROOT / "miniapp"
+LANDING = ROOT / "apps" / "landing"
+SHARED = ROOT / "shared-assets"
 
 
 def read(*parts: str) -> str:
@@ -36,45 +37,44 @@ class LandingSourceContractTests(unittest.TestCase):
     """منبع لندینگ — بیلد، ورودی، و اینکه «اپ» نیست."""
 
     def test_landing_entry_exists(self):
-        self.assertTrue((MINI / "landing.html").is_file(), "miniapp/landing.html نیست")
-        self.assertTrue((MINI / "src" / "landing" / "Landing.jsx").is_file())
-        self.assertTrue((MINI / "src" / "landing" / "landing.css").is_file())
-        self.assertTrue((MINI / "src" / "landing" / "main-landing.jsx").is_file())
+        self.assertTrue((LANDING / "index.html").is_file(), "apps/landing/index.html نیست")
+        self.assertTrue((LANDING / "src" / "landing" / "Landing.jsx").is_file())
+        self.assertTrue((LANDING / "src" / "landing" / "landing.css").is_file())
+        self.assertTrue((LANDING / "src" / "landing" / "main-landing.jsx").is_file())
 
     def test_landing_build_script_and_env(self):
-        pkg = json.loads(read(MINI / "package.json"))
-        self.assertIn("build:landing", pkg["scripts"])
-        env = read(MINI / ".env.landing")
+        pkg = json.loads(read(LANDING / "package.json"))
+        self.assertIn("build", pkg["scripts"])
+        env = read(LANDING / ".env.landing")
         self.assertIn("VITE_APP_MODE=landing", env)
         self.assertIn("VITE_BASE=/", env)
-        self.assertIn("dist-landing", env)
 
     def test_vite_landing_mode(self):
-        cfg = read(MINI / "vite.config.js")
-        self.assertIn("landing.html", cfg)
-        self.assertIn("landingAssets", cfg)
+        cfg = read(LANDING / "vite.config.js")
+        self.assertIn("base: '/'", cfg)
+        self.assertIn("sharedAssets", cfg)
         # دارایی لندینگ باید نام اختصاصی داشته باشد، نه /assets/ مشترک
         self.assertIn("landing-assets", cfg)
 
     def test_landing_html_is_rtl_and_no_app_shell(self):
-        html = read(MINI / "landing.html")
+        html = read(LANDING / "index.html")
         self.assertIn('lang="fa"', html)
         self.assertIn('dir="rtl"', html)
         self.assertIn('name="description"', html)
         self.assertIn("viewport-fit=cover", html)
         # لندینگ نباید manifest/sw داشته باشد (وگرنه خودش «نصب‌شدنی» می‌شود)
         self.assertNotIn('rel="manifest"', html)
-        self.assertNotIn("serviceWorker", read(MINI / "src" / "landing" / "main-landing.jsx"))
+        self.assertNotIn("serviceWorker", read(LANDING / "src" / "landing" / "main-landing.jsx"))
 
     def test_landing_has_no_hardcoded_bot_username(self):
         """آدرس ربات فقط از کانفیگ سرور می‌آید — هیچ یوزرنیم حدسی."""
-        src = read(MINI / "src" / "landing" / "Landing.jsx")
+        src = read(LANDING / "src" / "landing" / "Landing.jsx")
         self.assertIn("/api/web/auth/config", src)
         self.assertNotIn("t.me/", src)
 
     def test_landing_respects_accessibility_basics(self):
-        src = read(MINI / "src" / "landing" / "Landing.jsx")
-        css = read(MINI / "src" / "landing" / "landing.css")
+        src = read(LANDING / "src" / "landing" / "Landing.jsx")
+        css = read(LANDING / "src" / "landing" / "landing.css")
         self.assertIn('className="lp-skip"', src)          # skip link
         self.assertIn("focus-visible", css)                 # تمرکز دیده شود
         self.assertIn("prefers-reduced-motion", css)        # حرکت محترم
@@ -92,16 +92,16 @@ class LandingSourceContractTests(unittest.TestCase):
 
     def test_landing_sections_follow_trust_authority_order(self):
         """الگوی «Trust & Authority + Conversion»: Hero → اعتماد → راه‌حل → CTA."""
-        src = read(MINI / "src" / "landing" / "Landing.jsx")
+        src = read(LANDING / "src" / "landing" / "Landing.jsx")
         order = [src.index(m) for m in ("lp-hero", "lp-proof", 'id="features"', 'id="how"',
                                         'id="platforms"', 'id="faq"', "lp-final")]
         self.assertEqual(order, sorted(order), "ترتیب بخش‌ها جابه‌جا شده")
 
     def test_dockerfile_builds_landing(self):
         docker = read(ROOT / "Dockerfile")
-        self.assertIn("build:landing", docker)
-        self.assertIn("dist-landing", docker)
-        self.assertIn("miniapp/dist-landing/index.html", docker)
+        self.assertIn("apps/landing", docker)
+        self.assertIn("npm --prefix ./apps/landing run build", docker)
+        self.assertIn("apps/landing/dist/index.html", docker)
 
 
 class LandingServingTests(unittest.TestCase):
@@ -119,14 +119,15 @@ class LandingServingTests(unittest.TestCase):
 
     def test_root_serves_landing_or_redirects_when_not_built(self):
         r = self.client.get("/", follow_redirects=False)
-        index = ROOT / "miniapp" / "dist-landing" / "index.html"
+        index = LANDING / "dist" / "index.html"
         if index.is_file():
             self.assertEqual(r.status_code, 200, r.text[:200])
             self.assertIn("text/html", r.headers.get("content-type", ""))
             self.assertIn("هامزیار", r.text)
         else:
-            # بدون بیلد: همان رفتار قبلی حفظ می‌شود (۳۰۷ به /app/)
+            # بدون بیلد: ۳۰۷ به /student/welcome
             self.assertEqual(r.status_code, 307)
+            self.assertIn("/student/welcome", r.headers.get("location", ""))
 
     def test_root_is_never_cached_hard(self):
         r = self.client.get("/", follow_redirects=False)
@@ -146,7 +147,7 @@ class LandingServingTests(unittest.TestCase):
     def test_shared_fonts_are_served(self):
         """فونت خودمیزبان باید روی /fonts/... واقعاً ۲۰۰ بدهد."""
         for name in ("vazirmatn-arabic.woff2", "vazirmatn-latin.woff2"):
-            self.assertTrue((MINI / "public" / "fonts" / name).is_file(), name)
+            self.assertTrue((SHARED / "fonts" / name).is_file(), name)
             r = self.client.get(f"/fonts/{name}")
             self.assertEqual(r.status_code, 200, f"{name} → {r.status_code}")
             self.assertIn("font", r.headers.get("content-type", ""))
@@ -161,7 +162,7 @@ class LandingServingTests(unittest.TestCase):
         self.assertEqual(r.status_code, 404)
 
     def test_landing_assets_are_served(self):
-        assets = ROOT / "miniapp" / "dist-landing" / "landing-assets"
+        assets = LANDING / "dist" / "landing-assets"
         if not assets.is_dir():
             self.skipTest("landing not built")
         css = sorted(p.name for p in assets.glob("*.css"))

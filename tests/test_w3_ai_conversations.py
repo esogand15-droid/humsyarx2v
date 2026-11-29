@@ -70,6 +70,11 @@ class _Base(unittest.TestCase):
             patch.object(ai_router, "_remember", new_callable=AsyncMock),
             patch.object(ai_router, "record_token_usage", new_callable=AsyncMock),
             patch.object(ai_router.db, "prestige_event", new_callable=AsyncMock),
+            # منبع واحد تاریخ چت (ربات + وب): در تستها بدون Mongo استاب میشود
+            patch.object(ai_router.db, "ai_conv_get_or_create_main",
+                         new_callable=AsyncMock, return_value=str(CID)),
+            patch.object(ai_router.db, "ai_conv_get_main_items",
+                         new_callable=AsyncMock, return_value=[]),
         ]
         self.mocks = [p.start() for p in self._patches]
         self.release = self.mocks[4]

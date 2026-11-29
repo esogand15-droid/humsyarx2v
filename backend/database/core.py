@@ -3624,24 +3624,35 @@ class DBCore:
 
     # کاتالوگ دسته‌های ترجیح کاربر — (key, label, desc, default)
     # این لیست هم در صفحه‌ی مینی‌اپ هم در منوی بات نمایش می‌یابد.
+
+    # نگاشت دستهٔ اعلان → کلید آیکون SVG (همان خانوادهٔ apps/student/src/icons)
+    NOTIF_CAT_ICON = {
+        'resources': 'i-book-open', 'references': 'i-book', 'basic_sci': 'i-stethoscope',
+        'qbank': 'i-flask', 'schedule': 'i-calendar', 'course_selection': 'i-graduation',
+        'exams': 'i-doc', 'grades': 'i-trend', 'tickets': 'i-lifebuoy',
+        'subscription': 'i-wallet', 'discounts': 'i-card', 'ai': 'i-chat',
+        'announcement': 'i-info', 'polls': 'i-help-circle',
+        'gamification': 'i-trophy', 'profile': 'i-user', 'system': 'i-settings',
+    }
+
     NOTIF_CATALOG = [
-        ('resources',    '📚 منابع و جزوه‌ها',      'فایل‌های درسی علوم پایه و جزوه‌ها',           True),
-        ('references',   '📖 رفرنس‌ها',             'آپدیت کتاب‌ها و خواندنی‌های رفرنس',            True),
-        ('basic_sci',    '🩺 علوم پایه',            'جلسات و محتوای درس‌های علوم پایه',             True),
-        ('qbank',        '❓ بانک سؤال',             'سؤال روزانه و وضعیت سؤال‌های پیشنهادی‌ات',    True),
-        ('schedule',     '📅 برنامه‌ی هفتگی',       'کلاس جدید، جبرانی و تغییر زمان',               True),
-        ('course_selection', '🎓 یادآوری انتخاب واحد', 'یادآوری وارد کردن انتخاب واحد و برنامه کلاسی در شروع هر ترم', True),
-        ('exams',        '📝 امتحان‌ها',            'یادآوری‌های رسمی امتحان',                      True),
-        ('grades',       '📊 نمرات',                 'ثبت نمره‌ی جدید در کارنامه',                  True),
-        ('tickets',      '🎫 پشتیبانی و تیکت',       'پاسخ‌ها و وضعیت گفت‌وگوی پشتیبانی',          True),
-        ('subscription', '💳 اشتراک',                'فعال‌سازی، یادآوری پایان و وضعیت رسید',       True),
-        ('discounts',    '🎁 تخفیف‌ها',              'پیشنهادها و کدهای تخفیف',                     True),
-        ('ai',           '🤖 هوشیار',                'رویدادهای دستیار هوشمند',                     True),
-        ('announcement', '📢 اطلاعیه‌ها',            'خبرها، پیام‌های آموزشی و اطلاعیه‌ها',         True),
-        ('polls',        '🗳 نظرسنجی',               'نظرسنجی‌های رسمی',                            True),
-        ('gamification', '🎮 بازی‌واری و رنک',       'ارتقای رنک/دیویژن، نشان‌ها و رقابت',          True),
-        ('profile',      '👤 حساب',                  'تأیید حساب و رویدادهای پروفایل',              True),
-        ('system',       '⚙️ سیستم',                 'سایر رویدادهای حساس حساب',                    True),
+        ('resources',    'منابع و جزوه‌ها',      'فایل‌های درسی علوم پایه و جزوه‌ها',           True),
+        ('references',   'رفرنس‌ها',             'آپدیت کتاب‌ها و خواندنی‌های رفرنس',            True),
+        ('basic_sci',    'علوم پایه',            'جلسات و محتوای درس‌های علوم پایه',             True),
+        ('qbank',        'بانک سؤال',             'سؤال روزانه و وضعیت سؤال‌های پیشنهادی‌ات',    True),
+        ('schedule',     'برنامه‌ی هفتگی',       'کلاس جدید، جبرانی و تغییر زمان',               True),
+        ('course_selection', 'یادآوری انتخاب واحد', 'یادآوری وارد کردن انتخاب واحد و برنامه کلاسی در شروع هر ترم', True),
+        ('exams',        'امتحان‌ها',            'یادآوری‌های رسمی امتحان',                      True),
+        ('grades',       'نمرات',                 'ثبت نمره‌ی جدید در کارنامه',                  True),
+        ('tickets',      'پشتیبانی و تیکت',       'پاسخ‌ها و وضعیت گفت‌وگوی پشتیبانی',          True),
+        ('subscription', 'اشتراک',                'فعال‌سازی، یادآوری پایان و وضعیت رسید',       True),
+        ('discounts',    'تخفیف‌ها',              'پیشنهادها و کدهای تخفیف',                     True),
+        ('ai',           'هوشیار',                'رویدادهای دستیار هوشمند',                     True),
+        ('announcement', 'اطلاعیه‌ها',            'خبرها، پیام‌های آموزشی و اطلاعیه‌ها',         True),
+        ('polls',        'نظرسنجی',               'نظرسنجی‌های رسمی',                            True),
+        ('gamification', 'بازی‌واری و رنک',       'ارتقای رنک/دیویژن، نشان‌ها و رقابت',          True),
+        ('profile',      'حساب',                  'تأیید حساب و رویدادهای پروفایل',              True),
+        ('system',       ' سیستم',                 'سایر رویدادهای حساس حساب',                    True),
     ]
 
 
@@ -3714,6 +3725,7 @@ class DBCore:
         """📋 فهرست دسته‌ها برای صفحه‌ی ترجیحات (همراه پیش‌فرض جاری پنل)"""
         defaults = await self.get_notif_defaults()
         return [{'key': k, 'label': l, 'desc': d,
+                 'icon': self.NOTIF_CAT_ICON.get(k, 'i-bell'),
                  'default': bool(defaults.get(k, d))}
                 for k, l, d, _default in self.NOTIF_CATALOG]
 
@@ -5075,10 +5087,85 @@ class DBCore:
 
 
     # ══════════════════════════════════════════════════
-    #  گفت‌وگوهای چندگانه‌ی هوشیار (مینی‌اپ) — افزایشی:
-    #  حافظه‌ی تک‌رشته‌ای ai_mem بالا دست‌نخورده می‌ماند
-    #  تا چت ربات و مینی‌اپ همچنان مشترک باشد؛ این بخش
-    #  رشته‌های جداگانه‌ی مدیریت‌شده (پین/آرشیو/حذف) است.
+    #  منبع واحد تاریخ چت (ربات + وب) — گفتگوی اصلی در ai_conversations.
+    #  ai_mem پاک نمیشود تا rollback ممکن بماند (مهاجرت نرم).
+    # ══════════════════════════════════════════════════
+
+    async def ai_conv_get_or_create_main(self, uid: int) -> str:
+        """شناسهٔ گفتگوی اصلی کاربر را برمیگرداند (در صورت نبود، میسازد).
+
+        سند کاربر یک نشانگر ``ai_main_conv_id`` دارد تا شناسه پایدار بماند.
+        در第一款 دسترسی، آیتمهای ``ai_mem`` (تاریخ ربات) به گفتگوی اصلی
+        کپی میشود و پرچم ``migrated_from_ai_mem`` زده میشود. ``ai_mem``
+        دستنخورده میماند. این تابع idempotent است.
+        """
+        user = await self.get_user(uid) or {}
+        existing = str(user.get('ai_main_conv_id') or '').strip()
+        if existing:
+            doc = await self.ai_conversations.find_one(
+                {'_id': ObjectId(existing), 'user_id': uid}, {'_id': 1}) \
+                if ObjectId.is_valid(existing) else None
+            if doc:
+                return existing
+
+        legacy_items, _ = await self.ai_get_memory(uid)
+        now = utc_now_iso()
+        doc = {
+            'user_id':    uid,
+            'title':      'گفتگوی مشترک',
+            'pinned':     True,
+            'archived':   False,
+            'items':      [
+                {'r': str(it.get('r') or 'user'), 't': str(it.get('t') or '')[:1200], 'at': now}
+                for it in (legacy_items or []) if isinstance(it, dict)
+            ],
+            'preview':    str((legacy_items or [{}])[-1].get('t') or '')[:90] if legacy_items else '',
+            'msg_count':  len(legacy_items or []),
+            'created_at': now,
+            'updated_at': now,
+            'is_main':    True,
+            'migrated_from_ai_mem': bool(legacy_items),
+        }
+        r = await self.ai_conversations.insert_one(doc)
+        cid = str(r.inserted_id)
+        await self.users.update_one(
+            {'user_id': uid},
+            {'$set': {'ai_main_conv_id': cid}},
+            upsert=True,
+        )
+        return cid
+
+
+    async def ai_conv_append_main(self, uid: int, role: str, text: str,
+                                  max_items: int = 120) -> None:
+        """نوشتن یک پیام در گفتگوی اصلی (ربات و وب هر دو از اینجا مینویسند)."""
+        cid = await self.ai_conv_get_or_create_main(uid)
+        item = {'r': role, 't': (text or '')[:1200], 'at': utc_now_iso()}
+        await self.ai_conversations.update_one(
+            {'_id': ObjectId(cid), 'user_id': uid},
+            {
+                '$push': {'items': {'$each': [item], '$slice': -max_items}},
+                '$inc':  {'msg_count': 1},
+                '$set':  {'updated_at': utc_now_iso(),
+                          'preview': (text or '')[:90]},
+            },
+        )
+
+
+    async def ai_conv_get_main_items(self, uid: int, max_items: int = 8) -> list:
+        """خواندن آخرین پیامهای گفتگوی اصلی (برای زمینهٔ پاسخ ربات)."""
+        cid = await self.ai_conv_get_or_create_main(uid)
+        doc = await self.ai_conversations.find_one(
+            {'_id': ObjectId(cid), 'user_id': uid}, {'items': 1})
+        items = (doc or {}).get('items') or []
+        return list(items)[-max_items:]
+
+
+    # ══════════════════════════════════════════════════
+    #  گفتوگوهای چندگانهی هوشیار — افزایشی:
+    #  حافظهی تکرشتهای ai_mem بالا (.hand) دستنخورده میماند
+    #  تا مسیر قدیمی rollback باقی بماند؛ این بخش رشتههای
+    #  جداگانهی مدیریتشده (پین/آرشیو/حذف) است.
     # ══════════════════════════════════════════════════
 
     async def ai_conv_create(self, uid: int, title: str = 'گفت‌وگوی جدید') -> str:

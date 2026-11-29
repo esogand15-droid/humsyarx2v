@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        app: [miniapp, webadmin]
+        app: [apps/landing, webadmin]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

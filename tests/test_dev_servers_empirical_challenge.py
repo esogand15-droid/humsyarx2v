@@ -141,8 +141,8 @@ class TestSuite01SocketAndBaselines(unittest.TestCase):
         self.assertIn("uptime_s", data)
         self.assertIsInstance(data["uptime_s"], (int, float))
         self.assertGreater(data["uptime_s"], 0)
-        self.assertIn("miniapp", data)
-        self.assertIn("pwa", data)
+        self.assertNotIn("miniapp", data)
+        self.assertNotIn("pwa", data)
         self.assertIn("landing", data)
 
     def test_04_vite_student_baseline(self):

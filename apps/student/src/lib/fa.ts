@@ -39,6 +39,14 @@ const DATE_LONG_TEHRAN = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
   month: 'long',
   day: 'numeric',
 });
+const DATE_TIME_TEHRAN = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+  timeZone: TEHRAN_TZ,
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
 
 const DATE_SHORT_UTC = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
   timeZone: 'UTC',
@@ -167,6 +175,17 @@ export function faDate(iso: string | null | undefined, fallback = ''): string {
 }
 
 /** تاریخ عددی کوتاه شمسی (مثلاً «۱۴۰۵/۰۹/۰۴»). */
+/** تاریخ و زمان کامل به وقت تهران — مرجع واحد برای تمام سطحها (اعلانات و …). */
+export function faDateTime(iso: string | null | undefined, fallback = ''): string {
+  const parsed = parseIsoDate(iso);
+  if (!parsed) return fallback;
+  try {
+    return DATE_TIME_TEHRAN.format(parsed.date);
+  } catch {
+    return fallback;
+  }
+}
+
 export function faShortDate(iso: string | null | undefined, fallback = ''): string {
   const parsed = parseIsoDate(iso);
   if (!parsed) return fallback;

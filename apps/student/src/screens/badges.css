@@ -67,7 +67,7 @@
 .bdg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .bdg-tile {
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-  padding: 12px; border-radius: 14px; text-align: right; font: inherit; color: inherit;
+  padding: 12px; border-radius: 14px; text-align: start; font: inherit; color: inherit;
   background: var(--hym-surface-sunken);
   border: 1.5px solid transparent;
   transition: transform var(--hym-duration-fast, .15s) var(--hym-ease-default, ease), border-color .15s;

@@ -921,20 +921,19 @@ async def maintenance_message() -> str:
 import os as _os
 
 def webapp_url(link: str = '') -> str:
-    """🔗 url مطلق مینی‌اپ برای Deep Link (خود link از / شروع می‌شود).
+    """🔗 url مطلق وباپ (/student/) برای Deep Link (خود link از / شروع میشود).
     اگر WEBAPP_URL تنظیم نشده (محیط لوکال)، None → بدون دکمه.
 
-    🚂 مهاجرت Railway — مقدار درست:
-        WEBAPP_URL=https://<domain>/app
-    (مینی‌اپ روی پیشوند /app/ سرو می‌شود، نه ریشه‌ی دامنه.)
-    این تابع همان source of truth همه‌ی دکمه‌های web_app است، پس یک
-    بار تنظیم کردن متغیر، همه‌ی لینک‌ها را جابه‌جا می‌کند.
+    🚂 مقدار درست:
+        WEBAPP_URL=https://humsyar.ir/student
+    این تابع همان source of truth همهی دکمههای web_app است، پس یک
+    بار تنظیم کردن متغیر، همهی لینکها را جابهجا میکند.
 
-    دو نکته‌ی رفتاری که اینجا تضمین شده‌اند:
-      • هرگز اسلش دوبل ساخته نمی‌شود: /app + /schedule → /app/schedule
-        (نه /app//schedule) — با rstrip روی پایه و '/' اجباری روی link
-      • query string و fragment داخل link سالم می‌مانند
-        ('/me/subscription?tab=pay#x' دست‌نخورده می‌چسبد)
+    دو نکتهی رفتاری که اینجا تضمین شدهاند:
+      • هرگز اسلش دوبل ساخته نمیشود: /student + /schedule → /student/schedule
+        (نه /student//schedule) — با rstrip روی پایه و '/' اجباری روی link
+      • query string و fragment داخل link سالم میمانند
+        ('/me/subscription?tab=pay#x' دستنخورده میچسبد)
     """
     base = (_os.getenv('WEBAPP_URL') or '').strip()
     if not base or base == '*':

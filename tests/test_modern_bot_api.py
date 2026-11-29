@@ -166,15 +166,15 @@ class TestModernBotApi(unittest.IsolatedAsyncioTestCase):
     def test_f1_hero_button_with_url_and_webapp(self):
         """Verify hero button supports external URLs and WebAppInfo."""
         builder = ButtonGridBuilder()
-        builder.add_hero("🌐 وب‌اپ دانشجویی", url="https://humsyar.ir/pwa/")
-        builder.add_hero("📱 مینی‌اپ تلگرام", web_app="https://humsyar.ir/miniapp/")
+        builder.add_hero("🌐 وب‌اپ دانشجویی", url="https://humsyar.ir/student/")
+        builder.add_hero("📱 مینی‌اپ تلگرام", web_app="https://humsyar.ir/student/")
         markup = builder.build()
         self.assertEqual(len(markup.inline_keyboard), 2)
         btn_url = markup.inline_keyboard[0][0]
-        self.assertEqual(btn_url.url, "https://humsyar.ir/pwa/")
+        self.assertEqual(btn_url.url, "https://humsyar.ir/student/")
         btn_wapp = markup.inline_keyboard[1][0]
         self.assertIsInstance(btn_wapp.web_app, WebAppInfo)
-        self.assertEqual(btn_wapp.web_app.url, "https://humsyar.ir/miniapp/")
+        self.assertEqual(btn_wapp.web_app.url, "https://humsyar.ir/student/")
 
     def test_f1_split_grid_alignment(self):
         """Verify multi-column balanced rows (2-column and 3-column splits)."""

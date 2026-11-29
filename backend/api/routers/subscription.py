@@ -1450,7 +1450,7 @@ async def zarinpal_verify_ep(body: ZarinpalVerifyBody, user=Depends(get_current_
 
 @router.get("/zarinpal/callback")
 async def zarinpal_callback(Authority: str = Query(""), Status: str = Query("")):
-    """Callback for Zarinpal redirect (when callback_url points to API). Verifies and redirects to miniapp."""
+    """Callback for Zarinpal redirect (when callback_url points to API). Verifies and redirects to the student web app."""
     from fastapi.responses import RedirectResponse
     from urllib.parse import quote
     base = (os.getenv("WEBAPP_URL") or "https://humsyar.ir").strip().rstrip("/")

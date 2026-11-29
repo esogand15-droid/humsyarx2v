@@ -31,20 +31,19 @@ if [ -z "${MONGODB_URI:-}" ]; then
   echo "[entrypoint] ⚠️ MONGODB_URI تنظیم نشده — API و ربات به دیتابیس وصل نمی‌شوند." >&2
 fi
 if [ -z "${WEBAPP_URL:-}" ]; then
-  echo "[entrypoint] ⚠️ WEBAPP_URL تنظیم نشده — دکمه‌های web_app ربات نمایش داده نمی‌شوند." >&2
-  echo "[entrypoint]    مقدار درست: https://<domain-railway>/app" >&2
+  echo "[entrypoint] ⚠️ WEBAPP_URL تنظیم نشده — دکمهای web_app ربات نمایش داده نمیشوند." >&2
+  echo "[entrypoint]    مقدار درست: https://humsyar.ir/student" >&2
 fi
 
-# صحت وجود build مینی‌اپ — اگر نبود، /app/ عمداً 503 روشن می‌دهد
-# (نه صفحه‌ی سفید). اینجا فقط یک خط log اضافه می‌کنیم تا علت در
-# ابتدای deploy مشخص باشد.
-if [ ! -f /srv/humsyar/miniapp/dist/index.html ]; then
-  echo "[entrypoint] ⚠️ miniapp/dist/index.html یافت نشد — /app/ در دسترس نخواهد بود." >&2
+# صحت وجود build لندینگ — اگر نبود، / عمداً 307 به /student/welcome میدهد.
+# اینجا فقط یک خط log اضافه میکنیم تا علت در ابتدای deploy مشخص باشد.
+if [ ! -f /srv/humsyar/apps/landing/dist/index.html ]; then
+  echo "[entrypoint] ⚠️ apps/landing/dist/index.html یافت نشد — / در دسترس نخواهد بود." >&2
 fi
 if [ ! -f /srv/humsyar/webadmin/dist/index.html ]; then
   echo "[entrypoint] ⚠️ webadmin/dist/index.html یافت نشد — /admin/ در دسترس نخواهد بود." >&2
 fi
 
-echo "[entrypoint] PORT=${PORT} · API:/api/* · MiniApp:/app/ · Admin:/admin/"
+echo "[entrypoint] PORT=${PORT} · API:/api/* · Student:/student/ · Landing:/ · Admin:/admin/"
 
 exec "$@"

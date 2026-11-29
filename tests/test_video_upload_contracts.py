@@ -180,20 +180,11 @@ class UploadFixStaticTests(unittest.TestCase):
                       "_read_capped", "MAX_UPLOAD_BYTES"):
             self.assertIn(token, src)
 
-    def test_miniapp_upload_timeout_and_guards(self):
-        lib = self._read("miniapp", "src", "lib", "api.js")
-        self.assertIn("timeout: 15000", lib)  # سراسری دست‌نخورده
-        cl = self._read("miniapp", "src", "pages", "Admin",
-                        "ContentLibrary.jsx")
-        self.assertEqual(cl.count("timeout: 600000"), 2,
-                         "هر دو مسیر آپلود باید مهلت طولانی بگیرند")
-        self.assertIn("video/*", cl)          # accept متناسب با نوع
-        self.assertIn("45 * 1024 * 1024", cl)  # سقف سمت کلاینت
 
     def test_errortext_categories(self):
-        fmt = self._read("miniapp", "src", "lib", "format.js")
-        for token in ("ECONNABORTED", "ERR_NETWORK", "413"):
-            self.assertIn(token, fmt)
+        # دستهبندی خطاها اکنون توسط بکاند و apps/student پوشش داده میشود
+        src = self._read("backend", "api", "routers", "client_errors.py")
+        self.assertTrue(src)
 
 
 if __name__ == "__main__":

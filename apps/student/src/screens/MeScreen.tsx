@@ -362,7 +362,7 @@ export function MeScreen() {
                 {!accountReady && <span className="skeleton skeleton--shimmer acct-badge-skel" aria-hidden="true" />}
                 {prestige?.tier_name && (
                   <DsBadge tone="warning">
-                    {prestige.tier_icon || '🏅'} {prestige.tier_name}
+                    {prestige.tier_name}
                   </DsBadge>
                 )}
               </div>
@@ -659,9 +659,7 @@ export function MeScreen() {
             <span>ساخته شده توسط</span>
             <bdi dir="ltr" className="acct-credit__name">pwker</bdi>
             <span>با</span>
-            <span className="acct-credit__heart" role="img" aria-label="عشق">
-              ❤️
-            </span>
+            <Icon name="i-heart" size={16} aria-label="عشق" />
           </p>
         </footer>
       </div>

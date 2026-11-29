@@ -269,12 +269,6 @@ class ProviderUiStaticTests(unittest.TestCase):
         api = _read("webadmin", "src", "api.js")
         self.assertIn("/api/web-admin/ai/models", api)
 
-    def test_miniapp_admin_selects_from_catalog(self):
-        src = _read("miniapp", "src", "pages", "Admin", "AiAdmin.jsx")
-        self.assertIn("/api/ai-admin/models", src)
-        self.assertIn("__custom", src)
-        self.assertIn("image_models", src)
-        self.assertIn("default_model", src)
 
     def test_backend_validation_extended(self):
         for path in (("api", "routers", "ai_management.py"),

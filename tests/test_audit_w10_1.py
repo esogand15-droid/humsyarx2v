@@ -70,10 +70,6 @@ class UnityStaticTest(unittest.TestCase):
             ap.count('"status": db.ticket_norm_status(t.get("status"))'),
             2)
 
-    def test_miniapp_shows_sla_expectation(self):
-        mini = read("miniapp", "src", "pages", "Me", "Tickets.jsx")
-        self.assertIn("هدف پاسخ‌گویی", mini)
-        self.assertIn("ticket.sla?.sla_hours", mini)
 
 
 if __name__ == "__main__":

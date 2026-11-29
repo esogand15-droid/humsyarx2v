@@ -3,13 +3,15 @@
 🗄️ W3 — Migration runner (versioned, idempotent)
 
 Each migration is a small async function; runner tracks `db_version` in settings (`_id: 'global'`).
-Current version: 5
+Current version: 6
 - v1: initial (legacy)
 - v2: W1 security (init_nonces TTL) — already handled via ensure_indexes
 - v3: W3 exam_sessions expires_at backfill + wallet/broadcast guards
 - v4: W7 feature_policies seed (all FREE) + subscription_enforced migration
 - v5: canonical UTC instants for subscription, payment, and stats clocks.
   Resumable batches. Civil dates and ambiguous user clocks are not rewritten.
+- v6: read-only presentation marker for the new rank/badge layer. No XP/history
+  is rewritten; the legacy prestige_event model stays authoritative.
 
 Run via `await run_migrations(db)` in lifespan / ensure_indexes.
 Idempotent: re-running does nothing.
@@ -20,7 +22,7 @@ import time
 from backend.core.time_utils import canonical_utc, utc_now_iso, parse_machine_datetime, now_utc
 
 logger = logging.getLogger("database")
-CURRENT_DB_VERSION = 5
+CURRENT_DB_VERSION = 6
 
 async def _migrate_v3_exam_sessions(db):
     """Backfill expires_at for existing exam_sessions without it.
@@ -252,6 +254,27 @@ async def _migrate_v5_canonical_instants(db) -> bool:
             return False
     logger.info("migration v5: canonical instants finished (%s rewrites this pass)", changed)
     return True
+
+
+async def _migrate_v6_rank_presentation(db) -> bool:
+    """لایهٔ نمایش تازهٔ مقام/نشان — فقطخواندنی و idempotent.
+
+    مدل قدیم prestige_event و تمام $inc/$setها دستنخورده میماند و سابقهٔ
+    کاربران بازنویسی نمیشود. تنها یک نشانگر در settings ثبت میشود تا مشخص
+    باشدCLIENT لایهٔ نمایش v6 را فعال کند. هیچ سابقهٔ کاربری خوانده یا
+    بازنویسی نمیشود، پس مهاجرت همیشه ایمن و قابل تکرار است.
+    """
+    try:
+        await db.settings.update_one(
+            {"_id": "global"},
+            {"$set": {"rank_presentation_v6": True,
+                      "rank_presentation_v6_at": utc_now_iso()}},
+            upsert=True,
+        )
+        return True
+    except Exception as e:
+        logger.warning(f"v6 rank presentation marker failed (non-fatal): {e}")
+        return False
 
 
 async def run_migrations(db):

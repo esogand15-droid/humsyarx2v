@@ -7,6 +7,7 @@ import { DsBadge, DsButton, DsCard, DsEmpty, DsSegmented, DsSkeleton } from '../
 import { Icon } from '../icons';
 import { errorText } from '../lib/api';
 import { faNum } from '../lib/fa';
+import { rankByTier } from '../lib/prestige';
 import {
   profileApi,
   type BadgesPayload,
@@ -145,7 +146,7 @@ export function BadgesScreen() {
             <section className="bdg-hero" aria-label="سطح پرستیژ">
               <div className="bdg-hero__top">
                 <span className="bdg-hero__emblem" aria-hidden="true">
-                  {prestige?.tier_icon || '🏅'}
+                  <Icon name={rankByTier(prestige?.tier).icon} size={28} />
                 </span>
                 <div className="bdg-hero__id">
                   <span className="bdg-hero__eyebrow">پلهٔ {faNum(prestige?.tier ?? 1)}</span>

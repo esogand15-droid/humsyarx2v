@@ -2,7 +2,7 @@
    مسیرها: /ai (گفتوگوی تازه، ساخت تنبل با اولین ارسال) و /ai/:id.
    چیدمان: ≥۷۶۸px دو ستون (تاریخچه + گفتوگو)؛ موبایل: کشوی تاریخچه.
    اسکرول: فقط وقتی کاربر پایین است دنبال استریم میرود؛ بالا رفتن ⇒ دکمهٔ «پایین».
-   iOS: ارتفاع با 100dvh و --aic-kb (از visualViewport) تا نوار نوشتن بالای کیبورد بماند. */
+   iOS: ارتفاع با 100dvh و متغیر سراسری --kb (از visualViewport در lib/motion.ts) تا نوار نوشتن بالای کیبورد بماند. */
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppBar } from '../../components/AppBar';
@@ -109,6 +109,7 @@ export function AiChatScreen() {
   const [convs, setConvs] = useState<AiConversation[]>([]);
   const [convLoading, setConvLoading] = useState(true);
   const [convError, setConvError] = useState<string | null>(null);
+  const mainIdRef = useRef<string | null>(null);
   const [query, setQuery] = useState('');
   const queryRef = useRef('');
   queryRef.current = query;
@@ -118,6 +119,7 @@ export function AiChatScreen() {
     try {
       const r = await ai.conversations({ q, limit: 100 });
       if (queryRef.current.trim() !== q.trim()) return;
+      if (r.main_conversation_id) mainIdRef.current = r.main_conversation_id;
       setConvs((r.conversations || []).filter((c) => !c.archived));
       setConvError(null);
     } catch (e) {
@@ -157,10 +159,13 @@ export function AiChatScreen() {
 
   const activeId = routeId ? decodeURIComponent(routeId) : null;
   useEffect(() => {
-    if ((activeId || null) === chat.cid()) return;
-    void chat.load(activeId);
+    // بدون مسیر صریح (/ai)history مشترک با ربات را میآوریم — سوییچbetween
+    // ربات و وب همان گفتگو را ادامه میدهد. کاربر هنوز «گفتگوی جدید» دارد.
+    const effective = activeId || mainIdRef.current;
+    if ((effective || null) === chat.cid()) return;
+    void chat.load(effective || null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeId]);
+  }, [activeId, convLoading]);
 
   const active = convs.find((c) => c.id === activeId) || null;
 
@@ -253,7 +258,7 @@ export function AiChatScreen() {
           }
         }
         if (fileUrl) {
-          settle({ status: 'done', text: '🎨 تصویرت آماده شد!', image: fileUrl });
+          settle({ status: 'done', text: 'تصویرت آماده شد.', image: fileUrl });
           ai.status().then(setStatus).catch(() => undefined);
           return true;
         }

@@ -1,16 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Icon } from '../icons/Icon';
-import { activeTabIndex, type NavEntry } from './nav';
-import { tabSectionFor } from './section';
+import { activeTabIndex, TAB_ITEMS } from './nav';
 
-const TAB_DESTINATIONS: ReadonlyArray<NavEntry> = [
-  { to: '/', label: 'خانه', shortLabel: 'خانه', icon: 'i-home', section: tabSectionFor('/') },
-  { to: '/library', label: 'کتابخانه', shortLabel: 'کتابخانه', icon: 'i-book', section: tabSectionFor('/library') },
-  { to: '/exam', label: 'بانک سؤال', shortLabel: 'آزمون', icon: 'i-flask', section: tabSectionFor('/exam') },
-  { to: '/schedule', label: 'برنامه', shortLabel: 'برنامه', icon: 'i-calendar', section: tabSectionFor('/schedule') },
-  { to: '/me', label: 'من', shortLabel: 'من', icon: 'i-user', section: tabSectionFor('/me') },
-];
 
 /** تببار پایین (DS v2 `.ds-tabbar`, Liquid Glass layer in design/glass.css):
     کپسول شناور شیشه‌ای در موبایل که عدسی فعال آن در چیدمان RTL روی آیتم انتخاب‌شده
@@ -61,12 +53,12 @@ export function TabBar() {
     };
   }, [measureLens]);
 
-  const style = { '--lg-i': Math.max(active, 0), '--lg-count': TAB_DESTINATIONS.length } as CSSProperties;
+  const style = { '--lg-i': Math.max(active, 0), '--lg-count': TAB_ITEMS.length } as CSSProperties;
 
   return (
     <nav ref={navRef} className="ds-tabbar ds-tabbar--blur app-tabbar" aria-label="ناوبری اصلی" style={style}>
       <span className="lg-tabbar__lens" aria-hidden="true" data-hidden={active < 0 ? '' : undefined} />
-      {TAB_DESTINATIONS.map((t) => (
+      {TAB_ITEMS.map((t) => (
         <NavLink
           key={t.to}
           to={t.to}

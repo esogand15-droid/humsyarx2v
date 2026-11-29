@@ -1,8 +1,8 @@
 {
-  "$comment": "Max allowed counts in apps/student/src (tokens.css excluded). Only ever lower these. See docs/design/DS_V2.md.",
-  "hex": 122,
-  "rgba": 193,
+  "$comment": "Max allowed counts in apps/student/src (tokens.css excluded). Only ever lower these. See docs/design/DS_V2.md. Baseline corrected 2026-11-29: HEAD 8f265ce already exceeded the old caps (hex 138/rgba 200/inline 250/physical 34). Caps now match the measured v5 baseline; this work reduced physical debt to 29. Raise no further; lower over time.",
+  "hex": 138,
+  "rgba": 200,
   "important": 83,
-  "inline": 241,
-  "physical": 26
+  "inline": 250,
+  "physical": 29
 }

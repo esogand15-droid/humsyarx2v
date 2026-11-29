@@ -619,12 +619,6 @@ class NoCloneOnClickContracts(unittest.TestCase):
         self.assertIn('edit_scope', src)
         self.assertIn('override_count', src)
 
-    def test_miniapp_no_scissors_button(self):
-        src = read('miniapp/src/pages/Admin/ContentLibrary.jsx')
-        self.assertNotIn('title="سفارشی‌سازی برای ورودی من"', src, 'دکمه‌ی ✂️ جلسه حذف نشده')
-        self.assertNotIn('ساخت نسخه‌ی اختصاصی این کتاب', src, 'دکمه‌ی ✂️ کتاب حذف نشده')
-        self.assertIn("edit_scope", src)
-        self.assertIn("'intake'", src)
 
     def test_callback_budget(self):
         """callback_data ≤ 64B برای اکشن‌های جدید (شناسه = ۲۴ hex)."""

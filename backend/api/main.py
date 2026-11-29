@@ -195,7 +195,7 @@ _api_logger = logging.getLogger("api")
 
 #: 🛡 AUDIT-R3 — کرانه‌ی هدر Range (PYSEC-2026-1942 / CVE-2025-…):
 #: ستاره‌ت 0.41.x که FastAPI این ریپو روی آن قفل است، پارس/ادغام چندrange
-#: را O(n²) انجام می‌دهد و StaticFiles (اسناد miniapp/webadmin که همین‌جا
+#: را O(n²) انجام می‌دهد و StaticFiles (اسناد frontend/webadmin که همین‌جا
 #: mount شده‌اند) با یک هدرِ ساخته‌شده می‌تواند CPU یک ورکر را قفل کند.
 #: راه‌حل اصلی ارتقای starlette است (در گزارش §۶۷)، ولی تا آن زمان این
 #: میان‌افزار بی‌خطرِ ۸ خطی، درخواست‌های چندتاییِ غیرمعمول را رد می‌کند.
@@ -312,7 +312,7 @@ async def request_context_and_safe_errors(request: Request, call_next):
 # ──────────────────────────────────────────────────────────
 #  🚂 مهاجرت Railway — CORS
 #
-#  Mini App و API حالا روی *یک origin* هستند (/app/ و /api/* روی
+#  وباپ و API حالا روی *یک origin* هستند (/student/ و /api/* روی
 #  همان دامنه)، پس مرورگر اصلاً preflight نمی‌فرستد و CORS در
 #  production عملاً بی‌مصرف است. با این حال آن را حذف نمی‌کنیم:
 #  ممکن است یک دامنه‌ی سفارشی/موقت یا کلاینت خارجی در میانه باشد.
@@ -337,7 +337,7 @@ def _cors_origins(raw: str) -> list[str]:
             continue
         if item == "*":
             return ["*"]
-        # host خام بدون scheme (مثلاً example.com/app)
+        # host خام بدون scheme (مثلاً humsyar.ir/student)
         candidate = item if "://" in item else f"https://{item}"
         parts = urlsplit(candidate)
         if not parts.netloc:
@@ -726,8 +726,6 @@ async def health():
         "status": "ok",
         "version": "2.0.0",
         "uptime_s": round(time.monotonic() - _APP_STARTED_MONO, 1),
-        "miniapp": _MINIAPP_DIST_STATE["built"],
-        "pwa": _PWA_DIST_STATE["built"],
         "landing": _LANDING_DIST_STATE["built"],
     }
 
@@ -789,7 +787,7 @@ async def health_deep():
                      if not hb.get("seen") else None),
         },
         "mongo": {"ok": db_ok, "ping_ms": db_ms, "error": db_error},
-        "miniapp": dict(_MINIAPP_DIST_STATE),
+        "landing": dict(_LANDING_DIST_STATE),
         "webadmin": dict(_WEBADMIN_DIST_STATE),
         "routes": _count_api_operations(),
     }
@@ -895,9 +893,8 @@ async def _api_not_found(missing_path: str, request: Request):
 
 
 # ══════════════════════════════════════════════════════════
-#  🚂 مهاجرت Railway — سرو دو SPA روی یک سرویس
+#  🚂 مهاجرت Railway — سرو SPAها روی یک سرویس
 #
-#     /app/*    → Telegram Mini App   (miniapp/dist)
 #     /admin/*  → Web Admin           (webadmin/dist)  ← بدون تغییر
 #     /api/*    → FastAPI              (routeهای بالاتر همین فایل)
 #
@@ -919,17 +916,12 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if os.path.basename(_ROOT) == "backend":
     _ROOT = os.path.dirname(_ROOT)
 _WA_DIST = os.path.join(_ROOT, "webadmin", "dist")
-_MA_DIST = os.path.join(_ROOT, "miniapp", "dist")
-#: 📲 نسخهٔ نصب‌شدنی وب (PWA) — همان کد مینی‌اپ با base=/pwa/ و
-#: manifest/سرویس‌ورکر مستقل. جدا ساخته می‌شود تا کوکی/دامنه/آیکون
-#: نسخهٔ نصب‌شدنی هیچ ربطی به نسخهٔ داخل تلگرام نداشته باشد.
-_PWA_DIST = os.path.join(_ROOT, "miniapp", "dist-pwa")
-#: 🏠 لندینگ (صفحهٔ ریشهٔ دامنه) — بیلد جدا با base=/
-_LANDING_DIST = os.path.join(_ROOT, "miniapp", "dist-landing")
-#: فونت و آیکون مشترک هر سه بیلد. globals.css فونت‌ها را با مسیر مطلق
-#: `/fonts/...` صدا می‌زند، پس اگر این‌ها روی ریشه mount نشوند، در
-#: production همه ۴۰۴ می‌شوند و مرورگر بی‌صدا به فونت سیستم برمی‌گردد.
-_PUBLIC_DIR = os.path.join(_ROOT, "miniapp", "public")
+#: 🏠 لندینگ (صفحهٔ ریشهٔ دامنه) — بیلد مستقل apps/landing با base=/
+_LANDING_DIST = os.path.join(_ROOT, "apps", "landing", "dist")
+#: فونت و آیکون مشترک لندینگ، وباپ و PDF. فونتها با مسیر مطلق
+#: `/fonts/...` صدا زده میشوند، پس اگر اینها روی ریشه mount نشوند، در
+#: production همه ۴۰۴ میشوند و مرورگر بیصدا به فونت سیستم برمیگردد.
+_PUBLIC_DIR = os.path.join(_ROOT, "shared-assets")
 
 #: درخواست‌هایی که پسوند فایل دارند، SPA fallback نمی‌گیرند.
 #: چرا؟ اگر deploy نیمه‌کاره بماند، درخواست /app/assets/index-<hash>.js
@@ -991,34 +983,27 @@ _FONTS_MOUNTED = _mount_static("/fonts", os.path.join(_PUBLIC_DIR, "fonts"), "sh
 _ICONS_MOUNTED = _mount_static("/icons", os.path.join(_PUBLIC_DIR, "icons"), "shared-icons")
 _BRAND_MOUNTED = _mount_static("/brand", os.path.join(_PUBLIC_DIR, "brand"), "shared-brand")
 
-# ── دارایی‌های لندینگ (هم /landing-assets و هم /app/landing-assets برای اطمینان) ────
+# ── داراییهای لندینگ ────
 _LANDING_ASSETS_MOUNTED = _mount_static(
     "/landing-assets", os.path.join(_LANDING_DIST, "landing-assets"), "landing-assets")
-_APP_LANDING_ASSETS_MOUNTED = _mount_static(
-    "/app/landing-assets", os.path.join(_LANDING_DIST, "landing-assets"), "landing-assets-app-prefix")
-_LANDING_DIST_STATE: dict = {"built": False, "path": "miniapp/dist-landing"}
+_LANDING_DIST_STATE: dict = {"built": False, "path": "apps/landing/dist"}
 _LANDING_INDEX = os.path.join(_LANDING_DIST, "index.html")
 _LANDING_DIST_STATE["built"] = os.path.isfile(_LANDING_INDEX)
 
-#: وضعیت بیلدها برای /api/health — در زمان import یک‌بار محاسبه می‌شود
-#: (ls‌کردنِ dir در هر healthcheck بی‌مصرف است).
-_MINIAPP_DIST_STATE: dict = {"built": False, "path": "miniapp/dist"}
+#: وضعیت بیلدها برای /api/health — در زمان import یکبار محاسبه میشود
+#: (lsکردنِ dir در هر healthcheck بیمصرف است).
 _WEBADMIN_DIST_STATE: dict = {"built": False, "path": "webadmin/dist"}
 
-# اول /admin (تا مینی‌اپ هیچ‌وقت فرصت تصاحب این پیشوند را پیدا نکند)
+# اول /admin (تا هیچ اسپای دیگری فرصت تصاحب این پیشوند را پیدا نکند)
 _WA_MOUNTED = _mount_spa("/admin", _WA_DIST, "web-admin-spa", _WEBADMIN_DIST_STATE)
-# بعد /app
-_MA_MOUNTED = _mount_spa("/app", _MA_DIST, "mini-app-spa", _MINIAPP_DIST_STATE)
-# 📲 هدایت مستقیم /pwa به راهنمای نصب PWA و کلاینت دانشجو (/student/install)
+# 📲 هدایت مستقیم /pwa و /app به وباپ (/student/) — مسیر قدیمی منسوخ است
 @app.get("/pwa", include_in_schema=False)
 @app.get("/pwa/", include_in_schema=False)
-async def _pwa_redirect():
+@app.get("/app", include_in_schema=False)
+@app.get("/app/", include_in_schema=False)
+async def _legacy_redirect():
     from fastapi.responses import RedirectResponse
     return RedirectResponse(url="/student/install", status_code=307)
-
-# 📲 و /pwa — نسخهٔ نصب‌شدنی (iOS/Android/Windows)
-_PWA_DIST_STATE: dict = {"built": False, "path": "miniapp/dist-pwa"}
-_PWA_MOUNTED = _mount_spa("/pwa", _PWA_DIST, "pwa-spa", _PWA_DIST_STATE)
 
 
 if not _WA_MOUNTED:
@@ -1037,51 +1022,17 @@ if not _WA_MOUNTED:
 
 
 
-if not _PWA_DIST_STATE["built"]:
-    @app.get("/pwa", include_in_schema=False)
-    @app.get("/pwa/", include_in_schema=False)
-    async def _pwa_not_built():
-        return JSONResponse(
-            status_code=503,
-            content={
-                "detail": "pwa_build_not_present",
-                "hint": "miniapp/dist-pwa/index.html not found — build it "
-                        "(cd miniapp && npm run build:pwa)",
-                "expected": os.path.relpath(_PWA_DIST, _ROOT),
-            },
-        )
-
-
-if not _MINIAPP_DIST_STATE["built"]:
-    @app.get("/app", include_in_schema=False)
-    @app.get("/app/", include_in_schema=False)
-    async def _ma_not_built():
-        return JSONResponse(
-            status_code=503,
-            content={
-                "detail": "mini_app_build_not_present",
-                "hint": "miniapp/dist/index.html not found — build it "
-                        "(cd miniapp && npm ci && npm run build) or let the "
-                        "Docker image build it",
-                "expected": os.path.relpath(_MA_DIST, _ROOT),
-            },
-        )
-
-
 # ──────────────────────────────────────────────────────────
-#  ریشه‌ی دامنه → لندینگ
-#  (قبلاً ۳۰۷ به /app/ بود؛ یعنی بازدیدکنندهٔ بیرون تلگرام مستقیم
-#   داخل مینی‌اپ می‌افتاد و صفحهٔ «از تلگرام باز کن» می‌دید. حالا
-#   یک صفحهٔ معرفی واقعی سرو می‌شود و مسیر اپ از همان‌جا انتخاب می‌شود.
-#   اگر بیلد لندینگ نباشد، همان رفتار قبلی (۳۰۷ به /app/) برمی‌گردد —
-#   یعنی هیچ deployی با نبودِ بیلد نمی‌شکند.)
+#  ریشهٔ دامنه → لندینگ
+#  بیلد لندینگ نباشد، ۳۰۷ به /student/welcome برمیگردد — یعنی هیچ
+#  deployی با نبودِ بیلد نمیشکند.
 # ──────────────────────────────────────────────────────────
 @app.get("/", include_in_schema=False)
 async def _root():
     from fastapi.responses import FileResponse, RedirectResponse
     if os.path.isfile(_LANDING_INDEX):
         return FileResponse(_LANDING_INDEX, media_type="text/html")
-    return RedirectResponse(url="/app/", status_code=307)
+    return RedirectResponse(url="/student/welcome", status_code=307)
 
 
 @app.get("/favicon.ico", include_in_schema=False)
@@ -1114,17 +1065,17 @@ async def _manifest():
 @app.get("/sw.js", include_in_schema=False)
 async def _sw():
     from fastapi.responses import FileResponse, Response
-    sw_file = os.path.join(_MA_DIST, "sw.js")   # 🧭 خروجی بیلد (منبع واحد: miniapp/sw/sw.js)
+    sw_file = os.path.join(_ROOT, "apps", "student", "dist", "sw.js")
     if os.path.isfile(sw_file):
         return FileResponse(sw_file, media_type="application/javascript")
     return Response(status_code=204)
 
 
 # ──────────────────────────────────────────────────────────
-#  🗂️ سربرگ‌های کشِ فایل‌های استاتیک مینی‌اپ
-#  معادل رفتار vercel.json قبلی، تا حذف Vercel تغییر رفتاری ایجاد نکند:
-#    /app/assets/<hash>  → immutable، یک‌ساله (اسم با hash عوض می‌شود)
-#    بقیه‌ی /app/*        → must-revalidate (تا deploy تازه سریع دیده شود)
+#  🗂️ سربرگهای کشِ فایلهای استاتیک فرانتاند
+#    /admin/assets/<hash> و /student/assets/<hash> → immutable، یکساله
+#    /landing-assets/<hash> → immutable، یکساله
+#    بقیه → must-revalidate (تا deploy تازه سریع دیده شود)
 # ──────────────────────────────────────────────────────────
 @app.middleware("http")
 async def _spa_cache_headers(request, call_next):
@@ -1133,20 +1084,17 @@ async def _spa_cache_headers(request, call_next):
         path = _raw_path(request)   # 🛡 AUDIT-R4 — مسیر خام (ضدِ Host-header confusion)
     except Exception:
         path = ""
-    if (path.startswith("/app/assets/") or path.startswith("/admin/assets/")
-            or path.startswith("/landing-assets/") or path.startswith("/app/landing-assets/")
-            or path.startswith("/student/assets/") or path.startswith("/pwa/assets/")):
+    if (path.startswith("/admin/assets/")
+            or path.startswith("/landing-assets/")
+            or path.startswith("/student/assets/")):
         resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     elif path == "/" or path == "/index.html":
-        # لندینگ: همیشه تازه چک شود تا لینک‌های تازه سریع دیده شوند
+        # لندینگ: همیشه تازه چک شود تا لینکهای تازه سریع دیده شوند
         if resp.headers.get("Cache-Control") is None and resp.status_code == 200:
             resp.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
-    elif path in ("/app", "/admin", "/student", "/pwa") or path.startswith(("/app/", "/admin/", "/student/", "/pwa/")):
+    elif path in ("/admin", "/student") or path.startswith(("/admin/", "/student/")):
         if resp.headers.get("Cache-Control") is None and resp.status_code == 200:
             resp.headers["Cache-Control"] = "public, max-age=0, must-revalidate"
-    # 📱 Telegram Mini App در WebView باز می‌شود ⇒ هرگز نباید
-    # X-Frame-Options/CSPframe-ancestors روی /app/* بگذاریم.
-    # (پالیسی امنیتی وب‌ادمین عمداً به اینجا سرایت نمی‌کند.)
     return resp
 
 

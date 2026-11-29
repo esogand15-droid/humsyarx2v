@@ -6,7 +6,7 @@ import { AppBar, SkeletonStack, Switch, Toast } from '../components';
 import { DsBadge, DsButton, DsCard, DsEmpty, DsSegmented } from '../design/components';
 import { Icon } from '../icons';
 import { errorText } from '../lib/api';
-import { faDate, faNum } from '../lib/fa';
+import { faDateTime, faNum } from '../lib/fa';
 import {
   deleteInboxNotification,
   markNotificationsRead,
@@ -17,25 +17,10 @@ import {
   type NotificationSettingItem,
 } from '../lib/notifications';
 
-const DATE_TIME_FA = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-  timeZone: 'Asia/Tehran',
-  year: 'numeric',
-  month: 'long',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
 function formatNotifTime(iso?: string): string {
-  if (!iso) return '';
-  const dt = new Date(iso);
-  if (!Number.isFinite(dt.getTime())) return faDate(iso);
-  try {
-    return DATE_TIME_FA.format(dt);
-  } catch {
-    return faDate(iso);
-  }
+  return faDateTime(iso);
 }
+
 
 function notifKind(item: InboxNotification): 'exam' | 'content' | 'general' {
   const cat = (item.category || '').toLowerCase();

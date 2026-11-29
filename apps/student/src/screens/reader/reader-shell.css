@@ -460,7 +460,7 @@ html.is-inking input,html.is-inking textarea,html.is-inking [contenteditable="tr
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-right: 4px;
+  padding-inline-end: 4px;
 }
 .embedded-ai-bubble {
   display: flex;

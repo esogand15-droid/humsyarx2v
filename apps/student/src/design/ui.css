@@ -354,7 +354,8 @@ html[data-theme="dark"] .tabchip[aria-selected="true"]{background:var(--brand);c
 .switch{width:46px;height:27px;border-radius:var(--r-pill);background:var(--paper-3);border:1px solid var(--line-2);position:relative;cursor:pointer;flex:0 0 auto;transition:background var(--t) var(--ease)}
 .switch::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:21px;height:21px;border-radius:50%;background:var(--paper-2);box-shadow:var(--sh-1);transition:transform var(--t) var(--ease)}
 .switch[aria-checked="true"]{background:var(--brand);border-color:var(--brand)}
-.switch[aria-checked="true"]::after{transform:translateX(-19px);background:var(--on-brand)}
+.switch[aria-checked="true"]::after{transform:translateX(calc(-1 * var(--switch-travel, 19px)));background:var(--on-brand)}
+[dir="rtl"] .switch{--switch-travel: -19px;}
 
 /* کد کاربری */
 .codebox{
@@ -625,7 +626,6 @@ html[data-theme="dark"] .tabchip[aria-selected="true"]{background:var(--brand);c
   inset: -3px;
   border-radius: 50%;
   border: 1.5px solid var(--pal-emerald-500);
-  animation: pulse-radar 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
 }
 @keyframes pulse-radar {
   0% { transform: scale(0.7); opacity: 0.9; }
@@ -636,7 +636,7 @@ html[data-theme="dark"] .tabchip[aria-selected="true"]{background:var(--brand);c
 .badge-dot {
   position: absolute;
   top: 5px;
-  right: 5px;
+  inset-inline-end: 5px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -1906,7 +1906,7 @@ html[data-theme="light"] .desktop-header {
 .focus-counter-badge {
   position: fixed;
   top: 16px;
-  left: 16px;
+  inset-inline-start: 16px;
   z-index: 10000;
   padding: 6px 14px;
   border-radius: 20px;
@@ -1924,7 +1924,7 @@ html[data-theme="light"] .desktop-header {
 .focus-restore-trigger {
   position: fixed;
   bottom: 24px;
-  right: 24px;
+  inset-inline-start: 24px;
   z-index: 10000;
   width: 48px;
   height: 48px;

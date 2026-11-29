@@ -115,15 +115,6 @@ class TestTicketStatusContract(unittest.TestCase):
 class TestAIPracticeContract(unittest.TestCase):
     """DATA_CONTRACT §۴.۴ — EP-01: قرارداد سؤال هوشمند miniapp↔server."""
 
-    def test_miniapp_wired_to_ai_practice(self):
-        """کلاینت باید هر سه مسیر generate/answer/propose را صدا بزند."""
-        src = read('miniapp/src/pages/Learn/Questions.jsx')
-        self.assertIn('/api/questions/practice/ai/generate', src,
-                      'EP-01: miniapp مسیر generate را صدا نمی‌زند')
-        self.assertIn('/practice/ai/${questionId}/answer', src,
-                      'EP-01: miniapp مسیر answer را صدا نمی‌زند')
-        self.assertIn('/practice/ai/${result.ai_question_id}/propose', src,
-                      'EP-01: miniapp مسیر propose را صدا نمی‌زند')
 
     def test_ai_practice_statuses_in_contract(self):
         src = read('question_bank/ai_practice.py')

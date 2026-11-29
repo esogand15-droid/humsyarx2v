@@ -58,8 +58,6 @@ def test_no_off_brand_names_in_source():
 def test_manifests_use_brand():
     for rel in (
         "apps/student/public/manifest.webmanifest",
-        "miniapp/public/manifest.webmanifest",
-        "miniapp/public-pwa/manifest.webmanifest",
     ):
         text = io.open(ROOT / rel, encoding="utf-8").read()
         assert '"short_name": "هامزیار"' in text, rel
