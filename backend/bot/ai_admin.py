@@ -49,6 +49,7 @@ PROVIDER_KEY_HINTS = {
     'nvidia':     'integrate.api.nvidia.com (NIM)',
     'huggingface':'huggingface.co/settings/tokens',
     'together':   'api.together.xyz/settings/api-keys',
+    'web2api':    'server.auth در پنل WebAI2API (پل سلفهاست — همان مقدار Bearer Token)',
 }
 
 

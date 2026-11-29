@@ -116,6 +116,7 @@ function AiImageStudio({ cfg, me, onSaved }) {
   const [flowEmail, setFlowEmail] = useState('');
   const [flowBase, setFlowBase] = useState('');
   const [web2apiBase, setWeb2apiBase] = useState('');
+  const [web2apiToken, setWeb2apiToken] = useState('');
   const [savingCfg, setSavingCfg] = useState(false);
 
   const loadModels = async (refresh = false) => {
@@ -175,6 +176,16 @@ function AiImageStudio({ cfg, me, onSaved }) {
       onSaved && onSaved();
     } catch (e) { toast(errText(e), 'err'); }
     setSavingCfg(false);
+  };
+
+  const saveWeb2ApiToken = async () => {
+    const secret = web2apiToken.trim();
+    if (secret.length < 8) { toast('کلید پل باید حداقل ۸ کاراکتر باشد', 'err'); return; }
+    try {
+      await api.aiKeyAdd('web2api', secret);
+      setWeb2apiToken('');
+      toast('🎫 کلید WebAI2API ذخیره شد ✅');
+    } catch (e) { toast(errText(e), 'err'); }
   };
 
   const probe = async () => {
@@ -294,10 +305,18 @@ function AiImageStudio({ cfg, me, onSaved }) {
             </>
           )}
           {botProvider === 'web2api' && (
+            <>
+            <label className="fld">
+              <span>🎫 کلید Bearer پل (server.auth در WebAI2API)</span>
+              <input className="inp" type="password" autoComplete="new-password" style={{ direction: 'ltr' }}
+                     placeholder="sk-..." value={web2apiToken} onChange={e => setWeb2apiToken(e.target.value)} />
+              <button className="btn sm" disabled={web2apiToken.trim().length < 8} onClick={saveWeb2ApiToken}>💾 ذخیره کلید</button>
+            </label>
             <label className="fld">
               <span>آدرس پل WebAI2API (پیش‌فرض خالی = http://127.0.0.1:3000/v1)</span>
               <input className="inp" style={{ direction: 'ltr' }} value={web2apiBase} onChange={e => setWeb2apiBase(e.target.value)} placeholder="http://127.0.0.1:3000/v1" />
             </label>
+            </>
           )}
         </div>
         {botProvider === 'flow' && !flowEmail.trim() && (

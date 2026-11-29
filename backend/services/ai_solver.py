@@ -1958,12 +1958,20 @@ async def get_ai_config() -> dict:
         image_provider = d2 or provider
         if image_provider not in PROVIDERS:
             image_provider = provider
-    # ⭐ م7 — صفِ فال‌بکِ تصویر هم لیستی است
-    image_keys = list(vault.get(image_provider) or []) or list(vault.get(provider) or [])
-    if not image_keys:
-        _legacy_img = sanitize_api_key(raw.get('ai_api_key', '') or '')
-        if _legacy_img:
-            image_keys = [_legacy_img]
+    # ⭐ م7 — صف فال_back تصویر. providerهای وبمحور نباید کلید چت (Gemini)
+    # را به اشتباه به عنوان Bearer Token به پل بفرستند.
+    if image_provider in ('web2api', 'flow'):
+        image_keys = list(vault.get(image_provider) or [])
+        if not image_keys:
+            _web_key = sanitize_api_key(raw.get('ai_api_key_web2api', '') or '')
+            if _web_key and image_provider == 'web2api':
+                image_keys = [_web_key]
+    else:
+        image_keys = list(vault.get(image_provider) or []) or list(vault.get(provider) or [])
+        if not image_keys:
+            _legacy_img = sanitize_api_key(raw.get('ai_api_key', '') or '')
+            if _legacy_img:
+                image_keys = [_legacy_img]
     image_api_key = image_keys[0] if image_keys else ''
     # ⭐ م8 — پاسخ صوتی (TTS) و رزولوشن تصویر
     voice_reply_raw = (raw.get('ai_voice_reply', 'voice') or 'voice').strip()
@@ -5148,8 +5156,22 @@ async def _list_image_models_gemini(api_key: str) -> list:
 
 async def list_image_models(provider: str = 'gemini', api_key: str = None,
                             refresh: bool = False) -> dict:
-    """⭐ م8.4 — فهرست مدل‌های تصویر گوگل (Gemini): زنده از API + کش ۱۲ ساعته؛
-    در خطا/بی‌کلید → کاتالوگ ثابت مدل‌های گوگل. مدل‌های غیرگوگل حذف شدند."""
+    """⭐ م8.4 — فهرست مدلهای تصویر. web2api از پل سلفهاست خوانده میشود؛
+    بقیه providerها (پیشفرض gemini) همان مسیر زندهٔ Gemini را نگه میدارند."""
+    if (provider or '').strip() == 'web2api':
+        info = await web2api_provider_info(
+            sanitize_api_key(api_key or '') or 'web2api',
+            (await get_ai_config()).get('web2api_base') or '',
+            force=refresh,
+        )
+        models = info.get('models') or []
+        return {
+            'models': models,
+            'cached': False,
+            'fetched_at': None,
+            'fallback': not bool(info.get('ok')),
+            'error': None if info.get('ok') else (info.get('detail') or 'پل در دسترس نیست'),
+        }
     provider = 'gemini'
     cache_key = 'ai_image_models_cache_gemini'
     if not refresh:
