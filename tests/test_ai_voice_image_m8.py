@@ -598,9 +598,13 @@ class KeyFailover401Tests(unittest.TestCase):
         with mock.patch.object(ai_solver.httpx, 'AsyncClient', _ClientAll401):
             with self.assertRaises(ai_solver.AIConfigError) as cm:
                 self._collect()
+        # 🎭 پرستیژ: جزئیات فنی (همه‌ی ۲ کلید / سرویس‌اکانت) فقط در لاگ/ادمین
+        # و پیام کاربر کاملاً تمیز است — الگوی قدیمیِ تست قبل از فایروال بود.
         msg = str(cm.exception)
-        self.assertIn('همه‌ی ۲ کلید', msg)
-        self.assertIn('سرویس‌اکانت', msg)
+        self.assertNotIn('کلید', msg)
+        self.assertNotIn('سرویس‌اکانت', msg)
+        self.assertIn('هوشیار', msg)
+        self.assertIn("سرویس‌اکانت", ai_solver.raw_error_text(cm.exception))
         # هر دو کلید cooldown شدند
         self.assertGreater(ai_solver.key_cooldown_remaining('gemini', K1), 0)
         self.assertGreater(ai_solver.key_cooldown_remaining('gemini', K2), 0)

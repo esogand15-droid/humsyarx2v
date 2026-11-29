@@ -817,8 +817,10 @@ async def _lecture_digest_from_response(res, payload: dict, url: str, headers: d
 
 def format_persian_lecture_error(exc: Exception) -> str:
     """Format reassuring Persian error message mapped to error category."""
-    from backend.services.ai_solver import AIQuotaError
-    err_str = str(exc).lower() if exc else ""
+    from backend.services.ai_solver import AIQuotaError, raw_error_text
+    # str() خطاهای هوشیار از فایروالِ پیام می‌گذرد؛ دسته‌بندی روی متنِ فنی
+    _raw = raw_error_text(exc) if exc else ""
+    err_str = _raw.lower()
     if isinstance(exc, LectureDeadlineError):
         return (
             "⏱ <b>پردازش این جلسه بیش از زمان مجاز طول کشید</b>\n\n"
@@ -833,7 +835,7 @@ def format_persian_lecture_error(exc: Exception) -> str:
             "✅ <b>سهمیه شما بازگردانده شد:</b> سهمیهٔ مصرفشده برای این جلسه برگردانده شد و کسر نگردید.\n"
             "پیشنهاد میشود فایل را به دو بخش کوتاهتر (مثلاً هر بخش حدود ۴۵ دقیقه) تقسیم و جداگانه ارسال فرمایید."
         )
-    if isinstance(exc, AIQuotaError) or "429" in err_str or "quota" in err_str or "سقف" in str(exc):
+    if isinstance(exc, AIQuotaError) or "429" in err_str or "quota" in err_str or "سقف" in _raw:
         return (
             "⚠️ <b>تکمیل موقت ظرفیت پردازش هوش مصنوعی</b>\n\n"
             "دانشجوی گرامی، به دلیل ترافیک بسیار بالای سرورهای هوش مصنوعی، امکان تکمیل پردازش این فایل در حال حاضر میسر نشد.\n\n"
@@ -847,7 +849,7 @@ def format_persian_lecture_error(exc: Exception) -> str:
             "✅ <b>سهمیه شما بازگردانده شد:</b> سهمیهٔ مصرف‌شده برای این جلسه برگردانده شد و کسر نگردید.\n"
             "پیشنهاد می‌شود از پایداری ارتباط اطمینان حاصل فرموده و مجدداً فایل خود را ارسال نمایید."
         )
-    if isinstance(exc, (json.JSONDecodeError, ValueError)) or "audio" in err_str or "صوت" in str(exc) or "codec" in err_str:
+    if isinstance(exc, (json.JSONDecodeError, ValueError)) or "audio" in err_str or "صوت" in _raw or "codec" in err_str:
         return (
             "🎙 <b>اشکال در تحلیل و پردازش محتوای جلسه</b>\n\n"
             "فایل صوتی ارسال‌شده فاقد وضوح کافی گفتار است، مخدوش بوده و یا ساختار علمی جلسه کلاسی از آن قابل استخراج نبود.\n\n"

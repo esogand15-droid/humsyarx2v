@@ -573,7 +573,7 @@ async def list_provider_models(provider: str, api_key: str = None,
         return {'models': [{'id': mid, 'label': label, 'free': free, 'is_new': False}
                            for mid, label, free in MODEL_CATALOG.get(provider, [])],
                 'cached': False, 'fetched_at': None, 'fallback': True,
-                'error': str(e)}
+                'error': raw_error_text(e)}
     except Exception as e:
         logger.warning("list_provider_models(%s) failed: %s", provider, e)
         return {'models': [{'id': mid, 'label': label, 'free': free, 'is_new': False}
@@ -1397,8 +1397,63 @@ DEFAULT_VOICE_SYSTEM_PROMPT = DEFAULT_VOICE_PROMPT
 # ══════════════════════════════════════════════════
 #  خطاهای اختصاصی
 # ══════════════════════════════════════════════════
+#  🎭 فایروالِ پیام (پرستیژ)
+#  دانشجو در هیچ سطحی نباید ببیند هوشیار روی چه سرویسی اجرا می‌شود: نامِ
+#  provider/مدل، شمارِ کلید، کدِ وضعیت و بدنهٔ خامِ خطا هرگز به کاربر
+#  نمی‌رسد. متنِ فنی فقط در لاگ و پیامِ ادمین می‌ماند (raw_error_text).
+#  اجبار در ریشه: str() خودِ AIError از این فایروال می‌گذرد، پس همهٔ
+#  مسیرهای نمایش (ربات، وب، SSE، ویس، Live) یک‌جا پوشش داده می‌شوند.
+_PRESTIGE_PUBLIC = {
+    'quota': "ظرفیت هوشیار فعلاً پر شده — چند دقیقه بعد دوباره امتحان کن.",
+    'config': "هوشیار موقتاً در دسترس نیست — کمی بعد دوباره امتحان کن.",
+    'error': "هوشیار الان نمی‌تونه جواب بده — چند لحظه بعد دوباره امتحان کن.",
+}
+_FA_DIGITS = str.maketrans('۰۱۲۳۴۵۶۷۸۹', '0123456789')
+_PRESTIGE_LEAK_RE = re.compile(
+    r'کلید|\bapi\b|گوگل|google|gemini|جمنای|openrouter|groq|mistral|deepseek|'
+    r'nvidia|huggingface|together|cerebras|useapi|web2api|banana|imagen|'
+    r'provider|ارائه[\s\u200c]*دهنده|فال[\s\u200c]*بک|fallback|مدل|\bmodel|'
+    r'quota|exhausted|unauthenticated|unauthori[sz]ed|service[\s\u200c]*account|'
+    r'سرویس[\s\u200c]*اکانت|permission|forbidden|\bkey\b|token|توکن|'
+    r'(?<!\d)[45]\d\d(?!\d)|[\{\}]|https?://',
+    re.IGNORECASE)
+
+
+def raw_error_text(exc: BaseException) -> str:
+    """متنِ کاملِ فنیِ خطا — فقط برای لاگ و پیامِ ادمین."""
+    args = getattr(exc, 'args', None) or ()
+    return str(args[0]) if args and args[0] is not None else ''
+
+
+def public_ai_error_text(exc: BaseException) -> str:
+    """متنِ امنِ خطا برای نمایش به کاربر: هرگز نامِ provider/کلید/کد/بدنهٔ خام.
+
+    متنِ پیام اگر تمیز باشد unchanged برمی‌گردد؛ وگرنه پیامِ عمومیِ همان دسته."""
+    explicit = getattr(exc, 'public', None)
+    if explicit:
+        return str(explicit)
+    raw = raw_error_text(exc)
+    if raw and not _PRESTIGE_LEAK_RE.search(raw.translate(_FA_DIGITS)):
+        return raw
+    if isinstance(exc, AIQuotaError):
+        return _PRESTIGE_PUBLIC['quota']
+    if isinstance(exc, AIConfigError):
+        return _PRESTIGE_PUBLIC['config']
+    return _PRESTIGE_PUBLIC['error']
+
+
 class AIError(Exception):
-    """خطای قابل‌نمایش به کاربر/ادمین."""
+    """خطای قابل‌نمایش به کاربر. str() همیشه از فایروالِ پیام می‌گذرد.
+
+    `public` (اختیاری): متنِ کاربرپسندِ صریح برای حالت‌های خاص؛ متنِ فنی
+    فقط با raw_error_text() به لاگ/ادمین می‌رسد."""
+
+    def __init__(self, msg: str = '', public: str | None = None):
+        super().__init__(msg)
+        self.public = public
+
+    def __str__(self) -> str:
+        return public_ai_error_text(self)
 
 
 class AIQuotaError(AIError):
@@ -1409,10 +1464,10 @@ class AIConfigError(AIError):
     """خطای پیکربندی (کلید/مدل/دسترسی).
 
     detail = علتِ دقیقِ برگشتی از provider (بدون secret) — فقط برای لاگ
-    و پیام ادمین؛ متن اصلی همان پیام عمومی کاربرپسند است."""
+    و پیام ادمین؛ str() پیامِ عمومیِ کاربرپسندِ فایروال است."""
 
-    def __init__(self, msg: str, detail: str = ''):
-        super().__init__(msg)
+    def __init__(self, msg: str, detail: str = '', public: str | None = None):
+        super().__init__(msg, public=public)
         self.detail = str(detail or '')[:400]
 
 
@@ -1476,7 +1531,8 @@ def mark_key_failed(provider: str, key: str, exc: BaseException) -> str | None:
         return None
     st = _KEY_STATE.setdefault(_key_state_id(provider, key), {})
     st['kind'] = kind
-    st['last_error'] = _sanitize_provider_text(f"{type(exc).__name__}: {exc}")[:200] or str(exc)[:200]
+    st['last_error'] = _sanitize_provider_text(
+        f"{type(exc).__name__}: {raw_error_text(exc)}")[:200] or str(exc)[:200]
     st['fails'] = int(st.get('fails', 0)) + 1
     # 🔴 کلیدِ «مرده» (خطای auth تکراری — مثلاً service account حذف‌شده) بعد از
     # ۳ شکست، ۲۴ ساعت از چرخش خارج می‌شود تا هر اتصالِ جدید، دوباره روی
@@ -2094,7 +2150,7 @@ async def test_api_key(provider: str, api_key: str) -> tuple:
         return True, ''
     except Exception as e:                      # noqa: BLE001
         mark_key_failed(provider, key, e)
-        return False, (_sanitize_provider_text(str(e))[:200]
+        return False, (_sanitize_provider_text(raw_error_text(e))[:200]
                        or type(e).__name__)
 
 
@@ -2623,9 +2679,11 @@ async def _gemini_wait_file_active(api_key: str, file_info: dict,
             pass   # خطای موقتِ شبکه — نظرسنجی ادامه می‌یابد
     file_info['state'] = state
     if state == 'FAILED':
-        raise AIError(f"فایل روی سرور گوگل پردازش نشد و به وضعیت FAILED رفت: {file_info.get('error') or name}")
+        raise AIError(f"فایل روی سرور گوگل پردازش نشد و به وضعیت FAILED رفت: {file_info.get('error') or name}",
+                      public="فایل ارسال‌شده قابل پردازش نبود — دوباره امتحان کن.")
     if state == 'PROCESSING':
-        raise AIError(f"پردازش فایل روی سرور گوگل پس از {int(timeout)} ثانیه کامل نشد (Timeout).")
+        raise AIError(f"پردازش فایل روی سرور گوگل پس از {int(timeout)} ثانیه کامل نشد (Timeout).",
+                      public="پردازش فایل کامل نشد — کمی بعد دوباره امتحان کن.")
     return file_info
 
 
@@ -2731,7 +2789,9 @@ def _raise_gemini_status_error(status_code: int, detail: str = '') -> None:
         if 'mime type' in _d or 'not supported for' in _d:
             raise AIError(
                 "این نوع فایل توسط مدلِ انتخابی پشتیبانی نمی‌شود — فایل را "
-                "به متن/عکس تبدیل کن یا مدل دیگری از پنل هوشیار انتخاب کن.")
+                "به متن/عکس تبدیل کن یا مدل دیگری از پنل هوشیار انتخاب کن.",
+                public="هوشیار این نوع فایل رو پشتیبانی نمی‌شود — "
+                       "فایل رو به متن یا عکس تبدیل کن و دوباره بفرست.")
         raise AIConfigError(
             "کلید API نامعتبره، مدل اشتباهه یا دسترسی لازم رو نداره — ادمین باید از پنل "
             f"هوشیار تنظیماتش رو چک کنه. (کد خطا: {status_code})",
@@ -3163,10 +3223,10 @@ async def ask_ai_stream(text: str = None, image_bytes: bytes = None,
                     _yielded = True
                     yield event
             except AIConfigError as e:
-                _why = f"{getattr(e, 'detail', '') or ''} {e}".lower()
+                _why = f"{getattr(e, 'detail', '') or ''} {raw_error_text(e)}".lower()
                 _doc_broken = doc and not _yielded and (
                     'file' in _why or 'state' in _why or 'precondition' in _why
-                    or '(کد خطا: 400)' in str(e) or '(کد خطا: 404)' in str(e))
+                    or '(کد خطا: 400)' in _why or '(کد خطا: 404)' in _why)
                 if not _doc_broken:
                     raise
                 logger.warning(
@@ -3201,7 +3261,9 @@ async def ask_ai_stream(text: str = None, image_bytes: bytes = None,
         _fa_n = str(len(_keys)).translate(
             str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
         _wrap = (f"همه‌ی {_fa_n} کلیدِ فال‌بک امتحان شد و همه شکست "
-                 f"خوردند. آخرین خطا: {_last_exc}")
+                 f"خوردند. آخرین خطا: {raw_error_text(_last_exc)}")
+        logger.warning("هوشیار: همهٔ %s کلید شکست خوردند؛ آخرین خطا: %s",
+                       len(_keys), raw_error_text(_last_exc))
         if isinstance(_last_exc, AIConfigError):
             raise AIConfigError(
                 _wrap, detail=getattr(_last_exc, 'detail', '') or '')
@@ -3343,10 +3405,13 @@ def _extract_gemini_text(data: dict, what: str = "متن") -> str:
     if reason == 'MAX_TOKENS':
         raise AIError(
             f"{what} طولانی‌تر از سهمیه‌ی مدل شد و ناقص ماند. "
-            "دوباره بساز یا نکته‌ها را کوتاه‌تر بنویس."
+            "دوباره بساز یا نکته‌ها را کوتاه‌تر بنویس.",
+            public="خروجی طولانی‌تر از حدِ مجاز شد و ناقص ماند — "
+                   "دوباره بساز یا نکته‌ها را کوتاه‌تر بنویس.",
         )
     if reason == 'SAFETY':
-        raise AIError("مدل به‌دلیلِ فیلترِ ایمنی جواب نداد — متن را بازنویسی کن.")
+        raise AIError("مدل به‌دلیلِ فیلترِ ایمنی جواب نداد — متن را بازنویسی کن.",
+                      public="هوشیار به این درخواست جواب نمی‌ده — یه کمی طور دیگه بپرس.")
     if not text:
         raise AIConfigError("هوش مصنوعی متنِ قابل‌فهمی برنگردوند — دوباره امتحان کن.")
     return text
@@ -3801,7 +3866,9 @@ def _guard_against_meta_leak(answer: str, cfg: dict) -> None:
             "مدل انتخابی خروجی نامناسب برگردوند؛ از پنل ادمین مدل رو عوض کن."
         )
         raise AIConfigError(
-            f"مدل به‌جای پاسخِ درسی، یک خروجیِ فنیِ نامرتبط برگردوند. {hint}"
+            f"مدل به‌جای پاسخِ درسی، یک خروجیِ فنیِ نامرتبط برگردوند. {hint}",
+            public=("هوشیار الان نمی‌تونه این سؤال رو درست جواب بده — "
+                    "یه کمی طور دیگه بپرس یا چند لحظه بعد دوباره امتحان کن."),
         )
 
 
@@ -4303,7 +4370,7 @@ async def _answer_with_live_edit(update: Update, context: ContextTypes.DEFAULT_T
                     f"👤 کاربر: {_esc(update.effective_user.full_name or '—')} "
                     f"(<code>{uid}</code>)\n\n"
                     f"❓ سوال:\n{_esc(question_label[:500])}\n\n"
-                    f"🧩 جزئیات خطا:\n{_esc(str(e))}"
+                    f"🧩 جزئیات خطا:\n{_esc(raw_error_text(e))}"
                     + (
                         f"\n\n🔬 <b>علت اعلام‌شده توسط سرویس AI:</b>\n"
                         f"{_esc(getattr(e, 'detail', '') or '')}"
@@ -4314,7 +4381,7 @@ async def _answer_with_live_edit(update: Update, context: ContextTypes.DEFAULT_T
             except Exception:
                 logger.exception("ارسال هشدار خطای فنیِ هوشیار به ادمین ناموفق بود")
     except AIError as e:
-        final_text = f"⚠️ {_esc(str(e), quote=False)}"
+        final_text = f"⚠️ {_esc(public_ai_error_text(e), quote=False)}"
     except Exception:
         logger.exception("AI error")
         final_text = "⚠️ مشکلی در ارتباط با سرویس هوش مصنوعی پیش اومد، دوباره امتحان کن."
@@ -5916,7 +5983,8 @@ async def connect_gemini_live_with_failover(
         keys = (cfg.get('vault_multi') or {}).get('gemini') or cfg.get('live_api_key_list') or []
     ordered = ordered_keys('gemini', keys or [])
     if not ordered:
-        raise AIConfigError("کلید API گوگل (Gemini) برای تماس صوتی زنده تنظیم نشده است.")
+        raise AIConfigError("کلید API گوگل (Gemini) برای تماس صوتی زنده تنظیم نشده است.",
+                            public="تماس صوتی هوشیار هنوز آماده نشده — کمی بعد دوباره امتحان کن.")
 
     req_mid = (model or DEFAULT_LIVE_MODEL).replace('models/', '').strip() or DEFAULT_LIVE_MODEL
     last_err = None
@@ -6016,9 +6084,10 @@ async def connect_gemini_live_with_failover(
             if key_failed_auth_or_quota:
                 break
 
-    if len(ordered) > 1 and last_err is not None:
+    if last_err is not None:
         # پرستیژ: جزئیات خام provider هرگز به کاربر نمی‌رسد — فقط لاگ ادمین
-        logger.warning("live connect failed after %s keys; last=%s", len(ordered), last_err)
+        logger.warning("live connect failed after %s keys; last=%s",
+                       len(ordered), raw_error_text(last_err))
         kind = type(last_err)
         if isinstance(last_err, AIQuotaError):
             raise kind("فعلاً ظرفیت تماس صوتی هوشیار پر شده — چند دقیقه بعد دوباره امتحان کن.")

@@ -169,7 +169,10 @@ class OpenAiCompatCallerTests(unittest.TestCase):
         with self.assertRaises(self.asv.AIConfigError) as ctx:
             self._call(handler, provider="groq",
                        image_bytes=b"jpg", image_mime="image/jpeg")
-        self.assertIn("تصویر", str(ctx.exception))
+        # 🎭 فایروال پرستیژ — متن کلید/مدل جایگزین پیام عمومی شد
+        self.assertNotIn("تصویر", str(ctx.exception))
+        self.assertIn("هوشیار", str(ctx.exception))
+        self.assertIn("تصویر", self.asv.raw_error_text(ctx.exception))
 
     def test_openrouter_402_specific_message(self):
         def handler(request):
@@ -178,7 +181,9 @@ class OpenAiCompatCallerTests(unittest.TestCase):
 
         with self.assertRaises(self.asv.AIConfigError) as ctx:
             self._call(handler, provider="openrouter")
-        self.assertIn("credits", str(ctx.exception))
+        # 🎭 جزئیات «credits/OpenRouter» فقط برای ادمین (raw_error_text)
+        self.assertNotIn("credits", str(ctx.exception))
+        self.assertIn("credits", self.asv.raw_error_text(ctx.exception))
 
     def test_other_provider_402_generic_message(self):
         def handler(request):

@@ -1319,7 +1319,8 @@ export default function AiLive() {
           }}
         >
           <div style={{ fontSize: 12, color: 'var(--txm)', marginBottom: 12 }}>
-            مدل فعال: <code style={{ direction: 'ltr', color: '#93C5FD' }}>{activeModel || liveCfg?.model || 'gemini-3.8-live'}</code>
+            {/* 🎭 پرستیژ — نام مدل/ارائهدهنده به دانشجو نشان داده نمی‌شود */}
+            وضعیت: <span style={{ color: '#93C5FD' }}>{isTranslateModel ? 'ترجمهٔ زنده' : 'هوشیار زنده'}</span>
             {isCallActive && (
               <span style={{ marginInlineStart: 10, color: '#FBBF24' }}>
                 ⏱ {formatClock(elapsedSec)} / {formatClock(maxSessionSec)}

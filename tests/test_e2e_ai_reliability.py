@@ -52,6 +52,7 @@ from backend.services.ai_solver import (
     AIQuotaError,
     AIConfigError,
     AIError,
+    raw_error_text,
     _load_vault,
     ordered_keys,
     classify_key_error,
@@ -619,7 +620,9 @@ class TestTier2BoundaryAndCorner(unittest.TestCase):
         self.assertEqual(keys, [])
         if not keys:
             err = AIConfigError("هیچ کلید فعالی برای Google Gemini یافت نشد. لطفاً کلیدهای AI Studio را ثبت فرمایید.")
-            self.assertIn("هیچ کلید فعالی", str(err))
+            # 🎭 پیام کاربر از فایروال پرستیژ می‌گذرد؛ جزئیات فنی در raw_error_text
+            self.assertEqual(str(err), "هوشیار موقتاً در دسترس نیست — کمی بعد دوباره امتحان کن.")
+            self.assertIn("هیچ کلید فعالی", raw_error_text(err))
 
     def test_t2_05_markdown_wrapped_json_extraction(self):
         """Feature 5: Markdown ```json ... ``` formatting is stripped cleanly by _parse_json_from_text."""
