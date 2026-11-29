@@ -1939,13 +1939,13 @@ async def get_ai_config() -> dict:
         if _legacy_key:
             keys = [_legacy_key]
     api_key = keys[0] if keys else ''
-    raw_img_model = (raw.get('ai_image_model') or '').strip()
+    raw_img_model = (raw.get('ai_image_model') or '').strip() or os.getenv('AI_IMAGE_MODEL', '').strip()
     if raw_img_model in _LEGACY_NON_GOOGLE_IMAGE_MODELS:
         raw_img_model = ''
     image_model = raw_img_model or DEFAULT_IMAGE_MODEL
-    image_enabled = str(raw.get('ai_image_enabled', '1')) not in ('0', 'false', 'False', '')
+    image_enabled = str(raw.get('ai_image_enabled', os.getenv('AI_IMAGE_ENABLED', '1'))) not in ('0', 'false', 'False', '')
     image_daily_limit = int(raw.get('ai_image_daily_limit', DEFAULT_IMAGE_LIMIT) or 0)
-    image_provider_raw = (raw.get('ai_image_provider') or '').strip()
+    image_provider_raw = (raw.get('ai_image_provider') or '').strip() or os.getenv('AI_IMAGE_PROVIDER', '').strip()
     d2 = _detect_provider_for_model(image_model)
     # ⭐ م8.4 — اگر مدل تصویر متعلق به گوگل (gemini-*) است، همیشه با
     # provider='gemini' و کلیدهای Gemini اجرا شود (مقدار قدیمیِ
