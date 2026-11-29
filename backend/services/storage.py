@@ -231,7 +231,9 @@ class LocalStorageDriver(StorageDriver):
                 target.touch()
             except Exception:
                 pass
-            return target.read_bytes()
+            # C1 (AUDIT): a 150-DPI WebP page can be ~1MB — reading it
+            # synchronously inside the async handler stalls the whole loop.
+            return await asyncio.to_thread(target.read_bytes)
         finally:
             async with self._read_lock:
                 self._active_reads.discard(target)

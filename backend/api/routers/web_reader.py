@@ -551,13 +551,27 @@ async def get_or_render_page(file_id: str, page_num: int) -> bytes:
 
 
 async def get_or_render_thumbnail(file_id: str, page_num: int) -> bytes:
-    """Retrieve base WebP thumbnail (72 DPI) via singleflight lock off the event loop."""
+    """Retrieve base WebP thumbnail (72 DPI) via singleflight lock off the event loop.
+
+    C1 (AUDIT): thumbnails now use the same on-disk LRU cache as pages
+    (virtual page slot 1_000_000 + page), so a server restart no longer
+    forces a re-rasterization of every 72-DPI thumbnail.
+    """
     storage = get_storage_driver()
+
+    # Fast cache check — thumbnail is a small WebP stored in cache_webp/.
+    cached = await storage.get_cached_page(file_id, 1_000_000 + page_num)
+    if cached:
+        return cached
 
     key = f"{file_id}:p{page_num}:dpi72:thumb"
     coalescer = get_singleflight()
 
     async def _render_job() -> bytes:
+        # Re-check under the coalescer lock.
+        c = await storage.get_cached_page(file_id, 1_000_000 + page_num)
+        if c:
+            return c
         pdf_bytes = await storage.get_original(file_id)
         if not pdf_bytes:
             if file_id in ("demo", "sample", "test"):
@@ -566,7 +580,9 @@ async def get_or_render_thumbnail(file_id: str, page_num: int) -> bytes:
             else:
                 raise FileNotFoundError(f"Original PDF {file_id} not found in storage")
 
-        return await asyncio.to_thread(PdfRenderer.render_thumbnail, pdf_bytes, page_num)
+        thumb = await asyncio.to_thread(PdfRenderer.render_thumbnail, pdf_bytes, page_num)
+        await storage.save_cached_page(file_id, 1_000_000 + page_num, thumb)
+        return thumb
 
     return await coalescer.execute(key, _render_job)
 

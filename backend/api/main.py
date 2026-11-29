@@ -80,6 +80,22 @@ async def lifespan(app: FastAPI):
         from backend.services.http_client import get_shared_client
         await get_shared_client()
     except Exception: pass
+    # C5 (AUDIT): warm the MTProto client in the background so the first
+    # >20MB lecture video does not pay login/handshake latency. Opt-out with
+    # MEDIA_MTPROTO_WARMUP=0; never block startup on Telegram availability.
+    if os.getenv("MEDIA_MTPROTO_WARMUP", "1") != "0":
+        async def _warm_mtproto():
+            try:
+                if os.getenv("MEDIA_MTPROTO_ENABLED", "1") == "0":
+                    return
+                from backend.services.telegram_downloader import get_mtproto_downloader_client
+                await get_mtproto_downloader_client()
+                _BOOTSTRAP_STATE.setdefault("steps", {})["mtproto_warmup"] = {"ok": True}
+            except Exception as _we:
+                _BOOTSTRAP_STATE.setdefault("steps", {})["mtproto_warmup"] = {
+                    "ok": False, "error": type(_we).__name__}
+
+        asyncio.create_task(_warm_mtproto())
     # 🌊 W3 — migrations + indexes.
     # 🔴 perf-P1: قبلاً با wait_for(2.0) اجرا می‌شد — ساخت ~۱۷۰ ایندکس در
     # دیپلوی واقعی خیلی بیشتر از ۲ ثانیه طول می‌کشد؛ work وسط‌راه cancel و
@@ -251,6 +267,13 @@ async def request_context_and_safe_errors(request: Request, call_next):
             )
         response.headers["X-Request-ID"] = request_id
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        # C2 (AUDIT): Server-Timing on media/reader routes so TTFB is visible
+        # in DevTools without adding per-endpoint instrumentation.
+        _timed_path = _raw_path(request)
+        if _timed_path.startswith(("/api/web/reader/", "/api/web/library/",
+                                   "/api/resources/preview", "/api/references/preview")):
+            _dur = round((time.perf_counter() - started) * 1000, 1)
+            response.headers["Server-Timing"] = f"total;dur={_dur}"
         if _raw_path(request).startswith("/api/web-admin/"):
             route_template = getattr(request.scope.get("route"), "path", "")
             route = route_template or re.sub(r"/(?:(?:[0-9]+)|(?:[0-9a-fA-F]{24}))(?=/|$)", "/:id", _raw_path(request))

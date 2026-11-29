@@ -198,6 +198,47 @@ async def _get_client() -> Any:
     return await get_mtproto_downloader_client()
 
 
+def _faststart_if_needed(path: str) -> None:
+    """Move the MP4 moov atom to the front (ffmpeg -movflags +faststart -c copy).
+
+    Only for files that look like MP4/M4V and only once — a sibling marker
+    file records that the remux was attempted, so restarts don't repeat it.
+    ffmpeg is optional (imageio-ffmpeg fallback, like the bot's TTS path).
+    """
+    if os.getenv("MEDIA_FASTSTART", "1") == "0":
+        return
+    marker = path + ".faststart"
+    if os.path.exists(marker):
+        return
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(16)
+        if head[4:8] != b"ftyp":  # not an MP4/M4V container
+            return
+        import shutil
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            try:
+                import imageio_ffmpeg
+                ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+            except Exception:
+                return
+        import subprocess
+        tmp = path + ".faststart.part"
+        subprocess.run([ffmpeg, "-y", "-i", path, "-c", "copy",
+                        "-movflags", "+faststart", tmp],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       timeout=300, check=True)
+        if os.path.getsize(tmp) > 0:
+            os.replace(tmp, path)
+        with open(marker, "w") as m:
+            m.write("ok")
+        logger.info("MEDIA_FASTSTART_OK file=%s", os.path.basename(path))
+    except Exception as exc:
+        logger.warning("MEDIA_FASTSTART_SKIP file=%s err=%s",
+                       os.path.basename(path), type(exc).__name__)
+
+
 async def _download_full(file_id: str) -> str:
     """دانلود کامل از MTProto به کش (نوشتن اتمیک با .part ⇒ rename)."""
     dest = cache_path(file_id)
@@ -218,6 +259,11 @@ async def _download_full(file_id: str) -> str:
             except OSError:
                 pass
     logger.info("MEDIA_CACHE_STORED file=%s size=%d", os.path.basename(dest), os.path.getsize(dest))
+    # C4 (AUDIT): MP4 moov atom may sit at the end of the file ⇒ the player
+    # cannot start until the whole download finishes. Remux once in the
+    # background with ffmpeg faststart (stream copy, no re-encode). Failure
+    # is non-fatal: the original cached file is kept as-is.
+    await asyncio.to_thread(_faststart_if_needed, dest)
     await asyncio.to_thread(_evict, dest)
     return dest
 
