@@ -39,3 +39,31 @@ export function usePresence(open: boolean, exitMs: number): { mounted: boolean; 
 
   return { mounted: mounted || open, state: open ? 'open' : 'closing' };
 }
+
+/**
+ * کیبورد مجازی iOS/Android را به متغیر سراسری `--kb` میدهد (R2 A7).
+ * طبق تجربهٔ R2، مقادیر زیر ۶۰px تغییر نوار ابزاراند و نادیده گرفته میشوند.
+ * یکبار در App فراخوانی میشود؛ تمام کامپوزرها از همان متغیر تغذیه میشوند.
+ */
+export function useVirtualKeyboard(): void {
+  useEffect(() => {
+    const apply = () => {
+      const vv = window.visualViewport;
+      if (!vv) return;
+      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      document.documentElement.style.setProperty('--kb', `${inset < 60 ? 0 : Math.round(inset)}px`);
+    };
+    apply();
+    const vv = window.visualViewport;
+    window.addEventListener('resize', apply);
+    vv?.addEventListener('resize', apply);
+    vv?.addEventListener('scroll', apply);
+    document.addEventListener('focusout', apply);
+    return () => {
+      window.removeEventListener('resize', apply);
+      vv?.removeEventListener('resize', apply);
+      vv?.removeEventListener('scroll', apply);
+      document.removeEventListener('focusout', apply);
+    };
+  }, []);
+}

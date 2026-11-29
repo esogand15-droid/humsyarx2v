@@ -1115,15 +1115,20 @@ async def list_conversations(
         items = [i for i in items if _conv_matches(i, needle)]
 
     total = len(items)
+    # شناسهٔ گفتگوی اصلی (منبع واحد ربات + وب) — کلاینت از آن بهعنوان
+    # پیشفرض استفاده میکند تا سوییچbetween ربات و وب ادامه یابد.
+    main_id = await db.ai_conv_get_or_create_main(user_id)
     if limit is None and not offset:
-        # مسیر قدیمی — همان شکل پاسخ، فقط total اضافه شده
-        return {"conversations": items, "total": total, "has_more": False}
+        # مسیر قدیمی — همان شکل پاسخ، فقط total + main_conversation_id اضافه شد
+        return {"conversations": items, "total": total, "has_more": False,
+                "main_conversation_id": main_id}
 
     end = offset + (limit or CONV_PAGE_MAX)
     return {
         "conversations": items[offset:end],
         "total": total,
         "has_more": end < total,
+        "main_conversation_id": main_id,
     }
 
 
@@ -1163,8 +1168,14 @@ async def conversation_messages(
     limit: int | None = Query(default=None, ge=1, le=200),
 ):
     if cid == "legacy":
-        # رشتهی مشترک — نسخهی خام ai_mem بدون محدودیت TTL
-        raw, _ = await db.ai_get_memory(user["id"])
+        # نام مستعار («legacy») برای گفتگوی اصلیمشترک ربات + وب.
+        #首批 از منبع واحد (ai_conversations) میخوانیم؛ اگر خالی بود
+        # (مثلاً در تستهای قدیمی یا قبل از مهاجرت) از ai_mem قدیمی
+        # میخوانیم تا لینکها و test_w3_ai_conversations نشکنند.
+        main_items = await db.ai_conv_get_main_items(user["id"], max_items=200)
+        if not main_items:
+            raw, _ = await db.ai_get_memory(user["id"])
+            main_items = list(raw or [])
         return _page_messages(
             [
                 {
@@ -1174,9 +1185,9 @@ async def conversation_messages(
                         else it.get("r")
                     ),
                     "text": str(it.get("t") or "")[:12000],
-                    "at": None,
+                    "at": it.get("at"),
                 }
-                for it in raw
+                for it in main_items
                 if it.get("r") in ("user", "assistant", "model")
             ],
             before,

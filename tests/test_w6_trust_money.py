@@ -111,8 +111,6 @@ class W6StaticTests(unittest.TestCase):
         web = read("webadmin", "src", "pages", "Subscriptions.jsx")
         self.assertIn("ai_daily_limit", web)
         self.assertIn("سهمیه هوشیار/روز", web)
-        mini = read("miniapp", "src", "pages", "Me", "Subscription.jsx")
-        self.assertIn("plan.ai_daily_limit", mini)
         adm = read("subscription_admin.py")
         self.assertIn("ai_daily_limit", adm)
 
@@ -132,9 +130,6 @@ class W6StaticTests(unittest.TestCase):
         bot = read("subscription.py")
         self.assertIn("sub:trial", bot)
         self.assertIn("trial_claim(uid)", bot)
-        mini = read("miniapp", "src", "pages", "Me", "Subscription.jsx")
-        self.assertIn("/api/subscription/trial", mini)
-        self.assertIn("claimTrial", mini)
 
     def test_perf02_search_timeout_wired(self):
         src = read("api", "routers", "global_search.py")

@@ -41,9 +41,9 @@ class TestLandingLogoAssets(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
-        cls.public_icons = os.path.join(PROJECT_ROOT, "miniapp", "public", "icons")
-        cls.dist_icons = os.path.join(PROJECT_ROOT, "miniapp", "dist-landing", "icons")
-        cls.public_brand = os.path.join(PROJECT_ROOT, "miniapp", "public", "brand")
+        cls.public_icons = os.path.join(PROJECT_ROOT, "shared-assets", "icons")
+        cls.dist_icons = os.path.join(PROJECT_ROOT, "apps", "landing", "dist", "icons")
+        cls.public_brand = os.path.join(PROJECT_ROOT, "shared-assets", "brand")
 
     # ── Tier 1: Core Functional Coverage (Happy Path) ──
 
@@ -118,7 +118,7 @@ class TestLandingLogoAssets(unittest.TestCase):
 
     def test_f7_08_html_head_icon_link_tags(self):
         """Tier 3: Pairwise check: index.html references the newly deployed icon assets in <head>."""
-        index_path = os.path.join(PROJECT_ROOT, "miniapp", "dist-landing", "index.html")
+        index_path = os.path.join(PROJECT_ROOT, "apps", "landing", "dist", "index.html")
         self.assertTrue(os.path.isfile(index_path))
         with open(index_path, encoding="utf-8") as f:
             html = f.read()
@@ -131,8 +131,8 @@ class TestLandingLogoAssets(unittest.TestCase):
         """Tier 3: Pairwise check: hero-emblem.jpg exists in both brand/ and icons/ with identical hash."""
         brand_file = os.path.join(self.public_brand, "hero-emblem.jpg")
         icons_file = os.path.join(self.public_icons, "hero-emblem.jpg")
-        self.assertTrue(os.path.isfile(brand_file), "miniapp/public/brand/hero-emblem.jpg must exist")
-        self.assertTrue(os.path.isfile(icons_file), "miniapp/public/icons/hero-emblem.jpg must exist")
+        self.assertTrue(os.path.isfile(brand_file), "shared-assets/brand/hero-emblem.jpg must exist")
+        self.assertTrue(os.path.isfile(icons_file), "shared-assets/icons/hero-emblem.jpg must exist")
         self.assertEqual(os.path.getsize(brand_file), os.path.getsize(icons_file))
 
     # ── Tier 4: Real-World Scenario ──
@@ -160,9 +160,9 @@ class TestLandingPageRedesign(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
-        cls.jsx_path = os.path.join(PROJECT_ROOT, "miniapp", "src", "landing", "Landing.jsx")
-        cls.css_path = os.path.join(PROJECT_ROOT, "miniapp", "src", "landing", "landing.css")
-        cls.index_path = os.path.join(PROJECT_ROOT, "miniapp", "dist-landing", "index.html")
+        cls.jsx_path = os.path.join(PROJECT_ROOT, "apps", "landing", "src", "landing", "Landing.jsx")
+        cls.css_path = os.path.join(PROJECT_ROOT, "apps", "landing", "src", "landing", "landing.css")
+        cls.index_path = os.path.join(PROJECT_ROOT, "apps", "landing", "dist", "index.html")
 
         cls.jsx_content = ""
         if os.path.isfile(cls.jsx_path):
@@ -175,7 +175,7 @@ class TestLandingPageRedesign(unittest.TestCase):
                 cls.css_content = f.read()
 
         cls.dist_js_content = ""
-        js_files = glob.glob(os.path.join(PROJECT_ROOT, "miniapp", "dist-landing", "landing-assets", "*.js"))
+        js_files = glob.glob(os.path.join(PROJECT_ROOT, "apps", "landing", "dist", "landing-assets", "*.js"))
         for jf in js_files:
             with open(jf, encoding="utf-8") as f:
                 cls.dist_js_content += f.read()

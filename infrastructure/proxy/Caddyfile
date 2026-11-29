@@ -39,7 +39,7 @@
 
     # ── 5. Static Assets Immutable Caching (Hashed Chunks) ──
     @static {
-        path /student/assets/* /app/assets/* /admin/assets/*
+        path /student/assets/* /admin/assets/* /landing-assets/*
     }
     header @static {
         Cache-Control "public, max-age=31536000, immutable"

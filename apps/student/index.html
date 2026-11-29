@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="هامزیار" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="theme-color" content="#F3F5F8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0B0F19" media="(prefers-color-scheme: dark)" />
     <title>هامزیار</title>
     <meta name="description" content="هامزیار — جزوه‌ها، برنامهٔ مطالعه، آزمون و دستیار هوشیار برای دانشجویان پزشکی، روی گوشی، تبلت و دسکتاپ." />
@@ -17,27 +17,29 @@
     <link rel="apple-touch-icon" sizes="192x192" href="%BASE_URL%icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="512x512" href="%BASE_URL%icons/icon-512.png" />
     <link rel="mask-icon" href="%BASE_URL%icons/maskable-512.png" color="#0B0F19" />
-        <script>
-          (function() {
+<script>
+          (function () {
             try {
               var saved = localStorage.getItem('humsyar.theme');
+              var tg = window.Telegram && window.Telegram.WebApp;
+              var tgScheme = tg && tg.themeParams && tg.themeParams.color_scheme;
               var prefersDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-              var isDark = saved === 'dark' || !saved || (saved === 'system' && prefersDark);
+              var inTelegram = !!(tg && tg.initData);
+              var isDark = saved === 'dark'
+                || (!saved && (inTelegram ? tgScheme !== 'light' : prefersDark))
+                || (saved === 'system' && prefersDark);
               document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
-              if (isDark) {
-                document.documentElement.classList.add('dark');
-              } else {
-                document.documentElement.classList.remove('dark');
-              }
-              /* the app theme can differ from the OS: point both theme-color metas at the page colour */
+              if (isDark) document.documentElement.classList.add('dark');
+              else document.documentElement.classList.remove('dark');
               var metas = document.querySelectorAll('meta[name="theme-color"]');
-              for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', isDark ? '#0B0F19' : '#F3F5F8');
+              var pageBg = isDark ? '#0B0F19' : '#F8FAFC';
+              for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', pageBg);
             } catch (e) {}
           })();
         </script>
     <style>
       /* Boot splash: painted before any JS/CSS chunk loads; createRoot() replaces it on first render. */
-      .boot { position: fixed; inset: 0; display: grid; place-items: center; background: #F3F5F8; color: #334155;
+      .boot { position: fixed; inset: 0; display: grid; place-items: center; background: #F8FAFC; color: #334155;
         font: 600 14px/1.6 system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
       html.dark .boot { background: #0B0F19; color: #CBD5E1; }
       .boot__glow { position: absolute; inset: 0; pointer-events: none;

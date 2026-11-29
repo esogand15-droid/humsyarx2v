@@ -35,9 +35,7 @@ class StaticContractTests(unittest.TestCase):
         self.assertIn('@router.delete("/qbank/files/{file_id}")', content)
 
     def test_frontends_have_direct_route_guards(self):
-        mini = (ROOT / "miniapp" / "src" / "App.jsx").read_text(encoding="utf-8")
         web = (ROOT / "webadmin" / "src" / "app.jsx").read_text(encoding="utf-8")
-        self.assertIn("function PermissionRoute", mini)
         self.assertIn("function canAccessRoute", web)
         self.assertIn("!canAccessRoute(route, me)", web)
 

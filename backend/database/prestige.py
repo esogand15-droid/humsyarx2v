@@ -724,9 +724,15 @@ class DBPrestige:
             events['rank_up'] = {'from': r_old[1], 'to': r_new[1], 'icon': r_new[2], 'key': r_new[0]}
             await self._history_add(uid, 'rank_up', r_new[0], {'from': r_old[0], 'div': new_div})
             try:
-                await self.inbox_add(uid, 'rank_up', f"🎉 ارتقای رنک: {r_new[2]} {r_new[1]}",
-                    f'تبریک! به رنک {r_new[2]} {r_new[1]} رسیدی. سپر ارتقا فعال شد (۳۰ پاسخ).',
-                    '/me/profile')
+                # گروهبندی و gate ترجیح «بازیواری» — سیل XP پیام جدیده نمیدهد
+                await self.notify_user(
+                    uid, 'rank_up', f"ارتقای رنک: {r_new[1]}",
+                    f'به رنک {r_new[1]} رسیدی. سپر ارتقا فعال شد (۳۰ پاسخ).',
+                    '/me/profile',
+                    group_key=f"gamification:{uid}:{today}",
+                    group_title='پیشرفت مطالعه',
+                    dm=False,
+                )
             except Exception:
                 pass
             # نشان جهانی: اولین نفری که به این رنک برسد (اتمیک — §۴.۲)

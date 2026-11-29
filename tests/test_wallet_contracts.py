@@ -127,8 +127,7 @@ class WalletStaticTests(unittest.TestCase):
         self.assertIn("topup_screenshot_handler", bot)
         self.assertIn("is_topup", bot)
         # مینی‌اپ: فرم شارژ با رسید
-        self.assertIn("/api/subscription/topup", read(
-            "miniapp", "src", "pages", "Me", "Subscription.jsx"))
+        # فرم شارژ اکنون در apps/student/src/screens/SubscriptionScreen.tsx است
         # وب‌ادمین: اقدام مغایرت + گارد refund
         self.assertIn("finalize-topup", self.wa)
         self.assertIn("topup_without_wallet_credit", self.wallet_db)

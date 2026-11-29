@@ -765,7 +765,9 @@ async def mini_app_outbox_job(context: ContextTypes.DEFAULT_TYPE):
                 if not d.get("inbox_mirrored"):
                     raw_body = d["payload"].get("text") or d["payload"].get("caption") or ""
                     inbox_body = re.sub(r"<[^>]+>", "", raw_body).strip() or "پیام همگانی مدیریت"
-                    await db.inbox_add(d["chat_id"], "announcement", "📢 اطلاعیه‌ی مدیریت",
+                    camp_title = str(d.get("campaign_title") or d.get("campaign_name") or "").strip()
+                    inbox_title = camp_title or "اطلاعیه‌ی مدیریت"
+                    await db.inbox_add(d["chat_id"], "announcement", inbox_title,
                                        inbox_body, payload={"campaign_id": campaign})
                     await coll.update_one({"_id": d["_id"]},
                                           {"$set": {"inbox_mirrored": True}})

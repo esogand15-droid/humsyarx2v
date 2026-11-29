@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""📅 منطق برنامهٔ هفتگی (miniapp/src/lib/weekPlan.js) — اجرای واقعی در Node.
+"""📅 منطق برنامهٔ هفتگی (apps/student/src/lib/weekPlan.ts) — اجرای واقعی در Node.
 
 جایگزین «۲۰۱ جلسه در ترم»: هر جلسه در تاریخ واقعیِ هفتهٔ شنبه‌تا‌جمعه.
 اگر Node نصب نباشد تست رد (skip) می‌شود.
@@ -14,7 +14,22 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LIB = ROOT / "miniapp" / "src" / "lib" / "weekPlan.js"
+STUDENT = ROOT / "apps" / "student"
+LIB_TS = STUDENT / "src" / "lib" / "weekPlan.ts"
+ESBUILD = STUDENT / "node_modules" / ".bin" / ("esbuild.cmd" if __import__("sys").platform == "win32" else "esbuild")
+
+
+def _compiled_lib(tmp: Path) -> Path:
+    """weekPlan.ts را با esbuild موجود در apps/student به ESM تکفایل کامپایل میکند."""
+    out = tmp / "weekPlan.mjs"
+    proc = subprocess.run(
+        [str(ESBUILD), str(LIB_TS), "--bundle", "--format=esm",
+         "--platform=node", f"--outfile={out}"],
+        capture_output=True, text=True, encoding="utf-8", timeout=60,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(proc.stderr)
+    return out
 
 SCRIPT = r"""
 const wp = await import(process.argv[2]);
@@ -57,8 +72,9 @@ class WeekPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / "run.mjs"
             script.write_text(SCRIPT, encoding="utf-8")
+            lib = _compiled_lib(Path(tmp))
             proc = subprocess.run(
-                [shutil.which("node"), str(script), LIB.as_uri()],
+                [shutil.which("node"), str(script), lib.as_uri()],
                 capture_output=True, text=True, encoding="utf-8", timeout=60,
             )
         if proc.returncode != 0:
@@ -100,9 +116,9 @@ class WeekPlanTests(unittest.TestCase):
 
 class NoTermTotalLabel(unittest.TestCase):
     def test_scary_term_count_is_gone(self):
-        src = (ROOT / "miniapp" / "src" / "pages" / "Schedule" / "ScheduleOverview.jsx").read_text(encoding="utf-8")
+        src = (STUDENT / "src" / "screens" / "ScheduleScreen.tsx").read_text(encoding="utf-8")
         self.assertNotIn("جلسه در ترم</span>", src)
-        self.assertIn("WeeklyTimetable", src)
+        self.assertIn("WeekPlan", src)
 
 
 if __name__ == "__main__":

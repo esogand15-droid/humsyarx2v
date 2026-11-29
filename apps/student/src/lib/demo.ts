@@ -555,9 +555,9 @@ export function getMockResponse<T>(path: string, init?: RequestInit): T | undefi
         year_max: '1404',
         sessions: [{ code: 'shahrivar', label: 'شهریور', count: 85 }],
         difficulties: [
-          { code: 'easy', label: 'آسان 🟢', count: 100 },
-          { code: 'medium', label: 'متوسط 🟡', count: 180 },
-          { code: 'hard', label: 'سخت 🔴', count: 70 },
+          { code: 'easy', label: 'آسان', count: 100 },
+          { code: 'medium', label: 'متوسط', count: 180 },
+          { code: 'hard', label: 'سخت', count: 70 },
         ],
       },
       smart_queues: { flagged_count: 1, wrong_count: 12, hard_count: 70 },
@@ -574,9 +574,9 @@ export function getMockResponse<T>(path: string, init?: RequestInit): T | undefi
       year_max: '1404',
       sessions: [{ code: 'shahrivar', label: 'شهریور', count: 85 }],
       difficulties: [
-        { code: 'easy', label: 'آسان 🟢', count: 100 },
-        { code: 'medium', label: 'متوسط 🟡', count: 180 },
-        { code: 'hard', label: 'سخت 🔴', count: 70 },
+        { code: 'easy', label: 'آسان', count: 100 },
+        { code: 'medium', label: 'متوسط', count: 180 },
+        { code: 'hard', label: 'سخت', count: 70 },
       ],
     } as unknown as T;
   }

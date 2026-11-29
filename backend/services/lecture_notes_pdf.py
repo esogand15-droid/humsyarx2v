@@ -56,11 +56,11 @@ TEXT_PRIMARY     = HexColor('#0f172a')
 _TOP_BAR_H = 3.8 * mm
 _LOGO_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    'miniapp', 'public', 'icons', 'hero-emblem.jpg'
+    'shared-assets', 'icons', 'hero-emblem.jpg'
 )
 _FALLBACK_LOGO_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    'miniapp', 'public', 'icons', 'icon-512.png'
+    'shared-assets', 'icons', 'icon-512.png'
 )
 
 

@@ -508,29 +508,13 @@ class ImageWiringStaticTests(unittest.TestCase):
         # provider مستقیم صدا زده نمی‌شود؛ از ai_solver ایمپورت می‌شود
         self.assertIn("    generate_image,\n", router)
 
-    def test_miniapp_page_and_route(self):
-        page = _read("miniapp", "src", "pages", "Ai", "AiImage.jsx")
-        self.assertIn("/api/ai/generate-image", page)
-        self.assertIn("aspect_ratio", page)
-        self.assertIn("timeout: 150_000", page)
-        app = _read("miniapp", "src", "App.jsx")
-        self.assertIn('/ai/image', app)
-        self.assertIn("AiImageScreen", app)
 
-    def test_miniapp_has_no_provider_key(self):
-        page = _read("miniapp", "src", "pages", "Ai", "AiImage.jsx")
-        for needle in ("x-goog-api-key", "AIza", "api_key"):
-            self.assertNotIn(needle, page)
 
     def test_admin_config_exposes_image_settings(self):
         mgmt = _read("api", "routers", "ai_management.py")
         for key in ("image_enabled", "image_model", "image_daily_limit"):
             self.assertIn(key, mgmt)
-        admin_ui = _read("miniapp", "src", "pages", "Admin",
-                         "AiAdmin.jsx")
-        for key in ("image_enabled", "image_model",
-                    "image_daily_limit"):
-            self.assertIn(key, admin_ui)
+        # تنظیمات تصویر اکنون در وبادمین است؛ قرارداد API بالا تست میشود
 
     def test_no_env_var_for_image_settings(self):
         # مدل/سهمیه/کلید تصویر همه از settingsِ دیتابیس می‌آیند؛

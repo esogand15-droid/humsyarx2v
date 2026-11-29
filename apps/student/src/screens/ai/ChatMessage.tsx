@@ -82,7 +82,7 @@ export const ChatMessage = memo(function ChatMessage({ msg, isLast, busy, onRege
             <img src={msg.image} alt="تصویر ساخته‌شده با هوش مصنوعی" loading="lazy" />
             <figcaption className="aic-imgcard__note">
               <span className="aic-imgcard__warn">
-                ⚠️ تصویر تولیدشده با هوش مصنوعی است؛ برای مرجع علمی استفاده نشود.
+                تصویر تولیدشده با هوش مصنوعی است؛ برای مرجع علمی استفاده نشود.
               </span>
               <a
                 className="aic-imgcard__dl"

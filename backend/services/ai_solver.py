@@ -1700,11 +1700,17 @@ async def run_with_key_failover(provider: str, keys, factory, label: str = ''):
 # ══════════════════════════════════════════════════
 
 async def _get_history(uid: int) -> list:
-    items, updated_at = await db.ai_get_memory(uid)
+    # منبع واحد: گفتگوی اصلی در ai_conversations (مشترک ربات و وب).
+    items = await db.ai_conv_get_main_items(uid, max_items=MAX_HISTORY_ITEMS)
     if not items:
         return []
-    if updated_at and (now_utc() - parse_machine_datetime(updated_at)).total_seconds() > MEMORY_TTL_SECONDS:
-        return []   # قدیمیه؛ نادیده‌اش می‌گیریم (خودش با remember بعدی جایگزین می‌شه)
+    last_at = items[-1].get('at')
+    if last_at:
+        try:
+            if (now_utc() - parse_machine_datetime(last_at)).total_seconds() > MEMORY_TTL_SECONDS:
+                return []
+        except Exception:
+            pass
     return [{'role': it.get('r'), 'text': it.get('t', '')} for it in items]
 
 
@@ -1712,9 +1718,15 @@ async def _remember(uid: int, role: str, text: str) -> None:
     if not text:
         return
     try:
+        # نوشتن در منبع واحد (وب همان را میخواند) + آینهمان ai_mem قدیمی
+        # تا rollback ممکن بماند و مسیرهای audit قدیمی دستنخورده باشند.
+        await db.ai_conv_append_main(uid, role, text, max_items=MAX_HISTORY_ITEMS)
+    except Exception:
+        logger.exception("ذخیرهی گفتگوی اصلی هوشیار ناموفق بود")
+    try:
         await db.ai_remember(uid, role, text, MAX_HISTORY_ITEMS)
     except Exception:
-        logger.exception("ذخیره‌ی حافظه‌ی مکالمه‌ی هوشیار ناموفق بود")
+        logger.exception("آینهمان حافظهی مکالمهی هوشیار ناموفق بود")
 
 
 async def _clear_memory(uid: int) -> None:

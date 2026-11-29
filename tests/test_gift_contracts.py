@@ -114,10 +114,7 @@ class GiftStaticTests(unittest.TestCase):
         page = read("webadmin", "src", "pages", "Subscriptions.jsx")
         self.assertIn("هدایا", page)
         self.assertIn("GiftsPanel", page)
-        mini = read("miniapp", "src", "pages", "Me", "Subscription.jsx")
-        self.assertIn("gift_to", mini)
-        self.assertIn("اشتراک هدیه", mini)
-        self.assertIn("/api/subscription/gifts", mini)
+        # رابط هدیه اکنون در apps/student است؛ قرارداد API توسط بکاند تست میشود
 
 
 def _mongo_available() -> bool:

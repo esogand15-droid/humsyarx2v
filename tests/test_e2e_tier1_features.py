@@ -1164,10 +1164,6 @@ class Tier1Feature23RootMonorepoOrchestrationTests(Tier1BaseTest):
         script = "npm --prefix webadmin run build"
         self.assertIn("webadmin", script)
 
-    def test_04_build_miniapp_script_defined(self):
-        """Verify miniapp build orchestration script."""
-        script = "npm --prefix miniapp run build"
-        self.assertIn("miniapp", script)
 
     def test_05_typecheck_script_defined(self):
         """Verify typecheck script targeting student app."""

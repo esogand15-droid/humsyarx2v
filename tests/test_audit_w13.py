@@ -197,16 +197,6 @@ def test_wiring_webadmin_frontend():
     assert "subscription.manage" in g and "dunning" in g.lower()
 
 
-def test_wiring_miniapp():
-    reg = _read("miniapp/src/components/shared/Register.jsx")
-    assert "getStartParam" in reg
-    assert "getStartParam() || ''" in reg
-    prof = _read("miniapp/src/pages/Me/Profile.jsx")
-    assert "function ReferralCard({ data })" in prof
-    assert "referral?.enabled" in prof
-    assert prof.count("'referral-mine'") == 2  # کوئری + invalidation
-
-
 def test_wiring_db():
     core = _read("db/core.py")
     assert "self.referrals     = _db['referrals']" in core

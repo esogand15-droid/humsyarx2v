@@ -13,7 +13,8 @@
       "question_bank/**",
       "qbank/**",
       "*.py",
-      "miniapp/**",
+      "apps/**",
+      "shared-assets/**",
       "webadmin/**"
     ]
   },

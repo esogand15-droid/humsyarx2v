@@ -60,6 +60,8 @@ class MobileBreakpointInvariantsTests(unittest.TestCase):
         cls.shell_css = (DESIGN_DIR / "shell.css").read_text(encoding="utf-8")
         cls.tokens_css = (DESIGN_DIR / "tokens.css").read_text(encoding="utf-8")
         cls.tabbar_tsx = (LAYOUT_DIR / "TabBar.tsx").read_text(encoding="utf-8")
+        # منبع واحد تبها اکنون nav.ts است (TabBar آن را import میکند)
+        cls.nav_ts = (LAYOUT_DIR / "nav.ts").read_text(encoding="utf-8")
         cls.sheet_tsx = (COMPONENTS_DIR / "Sheet.tsx").read_text(encoding="utf-8")
 
     def test_mobile_media_query_exact_selector_and_sidebar_suppression(self):
@@ -118,10 +120,11 @@ class MobileBreakpointInvariantsTests(unittest.TestCase):
             ("to: '/schedule'", "'برنامه'", "'i-calendar'"),
             ("to: '/me'", "'من'", "'i-user'"),
         ]
+        self.assertIn("TAB_ITEMS", self.tabbar_tsx, "TabBar must consume the single-source TAB_ITEMS")
         for to_prop, label, icon in destinations:
-            self.assertIn(to_prop, self.tabbar_tsx, f"Missing route {to_prop} in TabBar")
-            self.assertIn(label, self.tabbar_tsx, f"Missing label {label} in TabBar")
-            self.assertIn(icon, self.tabbar_tsx, f"Missing icon {icon} in TabBar")
+            self.assertIn(to_prop, self.nav_ts, f"Missing route {to_prop} in nav.ts")
+            self.assertIn(label, self.nav_ts, f"Missing label {label} in nav.ts")
+            self.assertIn(icon, self.nav_ts, f"Missing icon {icon} in nav.ts")
 
     def test_touch_bottom_sheet_structure_and_safe_area(self):
         """Verify Sheet component has dialog role, grip, scrim, and safe-area padding."""

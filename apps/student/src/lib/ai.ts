@@ -382,9 +382,10 @@ export const ai = {
 
   status: () => apiCall<AiStatus>('/api/ai/status'),
 
-  /** فهرست گفتوگوها (پینشدهها اول، سپس جدیدترین). q/limit/offset اختیاری. */
+  /** فهرست گفتوگوها (پینشدهها اول، سپس جدیدترین). q/limit/offset اختیاری.
+   *  main_conversation_id منبع واحد تاریخ ربات + وب است. */
   conversations: (p: { q?: string; limit?: number; offset?: number } = {}) =>
-    apiCall<{ conversations: AiConversation[]; total?: number; has_more?: boolean }>(
+    apiCall<{ conversations: AiConversation[]; total?: number; has_more?: boolean; main_conversation_id?: string }>(
       C + qs({ q: p.q?.trim() || undefined, limit: p.limit, offset: p.offset || undefined }),
     ),
 

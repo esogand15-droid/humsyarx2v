@@ -37,20 +37,12 @@ FROM node:20-bookworm-slim AS frontend
 
 WORKDIR /build
 
-# ── Mini App ──
-# VITE_BASE=/app/ → تمام assetها، فونت‌ها و chunkهای lazy با پیشوند
-# /app/ تولید می‌شوند و react-router هم همان را basename می‌گیرد.
-ENV VITE_BASE=/app/
-COPY miniapp/package.json miniapp/package-lock.json ./miniapp/
-# 🛡 RAILWAY-FIX — فلاک‌های گذرای رجیستری npm نباید بیلد را قرمز کنند؛
-# ۵ تلاش دانلود (پیش‌فرض npm فقط ۲ است). رفتار موفق بدون تغییر.
-RUN npm --prefix ./miniapp ci --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000
-COPY miniapp/ ./miniapp/
-RUN npm --prefix ./miniapp run build
-# 📲 نسخهٔ نصب‌شدنی (PWA) — همان کد با base=/pwa/ و پوستهٔ نصب مستقل
-RUN npm --prefix ./miniapp run build:pwa
-# 🏠 لندینگ — صفحهٔ ریشهٔ دامنه (base=/، خروجی dist-landing)
-RUN VITE_BASE=/ npm --prefix ./miniapp run build:landing
+# ── Landing (صفحهٔ ریشهٔ دامنه) ──
+# باندل لندینگ جدا از student است و dev منبع فونت/آیکون shared-assets/ است.
+COPY apps/landing/package.json apps/landing/package-lock.json ./apps/landing/
+RUN npm --prefix ./apps/landing ci --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000
+COPY apps/landing/ ./apps/landing/
+RUN npm --prefix ./apps/landing run build
 
 # ── Web Admin ── (base آن از قبل در webadmin/vite.config.js روی /admin/ است)
 COPY webadmin/package.json webadmin/package-lock.json ./webadmin/
@@ -110,9 +102,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
 COPY . .
 
 # ── خروجی build فرانت‌اندها (dist داخل git نبود؛ از stage 1 می‌آید) ──
-COPY --from=frontend /build/miniapp/dist  ./miniapp/dist
-COPY --from=frontend /build/miniapp/dist-pwa ./miniapp/dist-pwa
-COPY --from=frontend /build/miniapp/dist-landing ./miniapp/dist-landing
+COPY --from=frontend /build/apps/landing/dist ./apps/landing/dist
 COPY --from=frontend /build/webadmin/dist ./webadmin/dist
 COPY --from=frontend /build/apps/student/dist ./apps/student/dist
 
@@ -150,16 +140,10 @@ RUN set -eu; \
     test -x /entrypoint.sh                || { echo "Dockerfile selfcheck: /entrypoint.sh executable نیست"; exit 1; }; \
     test -f /etc/supervisor/conf.d/supervisord.conf \
                                           || { echo "Dockerfile selfcheck: supervisord.conf کپی نشده"; exit 1; }; \
-    test -f /srv/humsyar/miniapp/dist/index.html  \
-                                          || { echo "Dockerfile selfcheck: miniapp/dist نساخته شد"; exit 1; }; \
+    test -f /srv/humsyar/apps/landing/dist/index.html \
+                                          || { echo "Dockerfile selfcheck: apps/landing/dist ساخته نشد"; exit 1; }; \
     test -f /srv/humsyar/webadmin/dist/index.html \
                                           || { echo "Dockerfile selfcheck: webadmin/dist نساخته شد"; exit 1; }; \
-    test -f /srv/humsyar/miniapp/dist-pwa/index.html \
-                                          || { echo "Dockerfile selfcheck: miniapp/dist-pwa نساخته شد"; exit 1; }; \
-    test -f /srv/humsyar/miniapp/dist-pwa/manifest.webmanifest \
-                                          || { echo "Dockerfile selfcheck: manifest نسخهٔ PWA کپی نشد"; exit 1; }; \
-    test -f /srv/humsyar/miniapp/dist-landing/index.html \
-                                          || { echo "Dockerfile selfcheck: miniapp/dist-landing ساخته نشد"; exit 1; }; \
     test -f /srv/humsyar/apps/student/dist/index.html \
                                           || { echo "Dockerfile selfcheck: apps/student/dist نساخته شد"; exit 1; }; \
     test -f /srv/humsyar/apps/student/dist/manifest.webmanifest \
