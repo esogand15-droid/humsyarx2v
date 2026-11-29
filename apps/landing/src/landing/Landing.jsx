@@ -86,6 +86,24 @@ function getInitialTheme() {
   return sysLight ? 'light' : 'dark';
 }
 
+// Tablists keep native Tab navigation; arrow keys move between tabs in visual order.
+function handleTablistKeys(event, ids, activeId, idPrefix, onSelect) {
+  const current = ids.indexOf(activeId);
+  if (current < 0) return;
+  const rtl = document.documentElement.dir === 'rtl';
+  let next = current;
+  if (event.key === 'ArrowLeft') next = rtl ? current + 1 : current - 1;
+  else if (event.key === 'ArrowRight') next = rtl ? current - 1 : current + 1;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = ids.length - 1;
+  else return;
+  if (next < 0 || next >= ids.length || next === current) return;
+  event.preventDefault();
+  const nextId = ids[next];
+  onSelect(nextId);
+  document.getElementById(`${idPrefix}${nextId}`)?.focus();
+}
+
 const STAT_METRICS = [
   { value: '+۵۰,۰۰۰', label: 'تست طبقه‌بندی‌شده علوم پایه و پره‌انترنی', icon: 'exam', tone: 'violet' },
   { value: '۱۰۰٪', label: 'پوشش سرفصل‌های مصوب وزارت بهداشت', icon: 'award', tone: 'emerald' },
@@ -329,6 +347,7 @@ export default function Landing() {
   const [detectedPlatform] = useState(detectPlatform);
   const [selectedPlatform, setSelectedPlatform] = useState(detectedPlatform);
   const [supportUrl, setSupportUrl] = useState(null);
+  const [supportConfigError, setSupportConfigError] = useState(false);
   const [pingMs, setPingMs] = useState(null);
   const [serviceStatus, setServiceStatus] = useState('checking');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -351,14 +370,7 @@ export default function Landing() {
         'main section:not(.lp-hero) .lp-wrap > *:not([class*="-grid"]), main section:not(.lp-hero) [class*="-grid"] > *',
       ),
     );
-    els.forEach((el) => {
-      el.classList.add('lp-reveal');
-      const parent = el.parentElement;
-      if (parent && /-grid/.test(parent.className)) {
-        // short stagger inside a grid, capped so the last card never waits long
-        el.style.setProperty('--lp-i', String(Math.min(6, Array.prototype.indexOf.call(parent.children, el))));
-      }
-    });
+    els.forEach((el) => el.classList.add('lp-reveal'));
     document.documentElement.classList.add('lp-js');
     // threshold 0: a block taller than the screen must still reveal
     const io = new IntersectionObserver(
@@ -439,9 +451,12 @@ export default function Landing() {
       .then((data) => {
         if (alive && data && typeof data.support_url === 'string' && data.support_url.trim()) {
           setSupportUrl(data.support_url.trim());
+          setSupportConfigError(false);
+        } else if (alive) {
+          setSupportConfigError(true);
         }
       })
-      .catch(() => {});
+      .catch(() => { if (alive) setSupportConfigError(true); });
 
     checkHealth();
     const interval = setInterval(checkHealth, 60000);
@@ -575,7 +590,7 @@ export default function Landing() {
                       <Icon name="telegram" size={18} />
                       ورود به ربات تلگرام
                     </a>
-                    <span className="lp-cta-hint">کوئیزهای روزانه، اتاق‌های صوتی و فلش‌کارت‌ها</span>
+                    <span className="lp-cta-hint" role="status">{supportConfigError ? 'آدرس ربات در دسترس نیست؛ از راهنمای نصب استفاده کنید.' : 'کوئیزهای روزانه، اتاق‌های صوتی و فلش‌کارت‌ها'}</span>
                   </div>
                 ) : (
                   <div className="lp-cta-group">
@@ -677,7 +692,14 @@ export default function Landing() {
               </p>
             </header>
 
-            <div className="lp-pillar-tabs" role="tablist" aria-label="ستون‌های هامزیار">
+            <div
+              className="lp-pillar-tabs"
+              role="tablist"
+              aria-label="ستون‌های هامزیار"
+              onKeyDown={(event) =>
+                handleTablistKeys(event, PILLARS.map((p) => p.id), activePillar, 'pillar-tab-', setActivePillar)
+              }
+            >
               {PILLARS.map((pillar) => {
                 const isActive = pillar.id === activePillar;
                 return (
@@ -686,6 +708,7 @@ export default function Landing() {
                     type="button"
                     role="tab"
                     aria-selected={isActive}
+                    tabIndex={isActive ? 0 : -1}
                     aria-controls={`pillar-panel-${pillar.id}`}
                     id={`pillar-tab-${pillar.id}`}
                     className={`lp-pillar-tab-btn ${isActive ? 'lp-pillar-tab-btn--active' : ''}`}
@@ -861,7 +884,14 @@ export default function Landing() {
 
             <div className="lp-platforms-box">
               <div className="lp-platform-tabs-wrap">
-                <div className="lp-platform-tabs" role="tablist" aria-label="انتخاب دستگاه">
+                <div
+                  className="lp-platform-tabs"
+                  role="tablist"
+                  aria-label="انتخاب دستگاه"
+                  onKeyDown={(event) =>
+                    handleTablistKeys(event, PLATFORM_ORDER, selectedPlatform, 'platform-tab-', setSelectedPlatform)
+                  }
+                >
                   {PLATFORM_ORDER.map((key) => {
                     const item = PLATFORM_GUIDES[key];
                     const active = selectedPlatform === key;
@@ -871,6 +901,9 @@ export default function Landing() {
                         type="button"
                         role="tab"
                         aria-selected={active}
+                        tabIndex={active ? 0 : -1}
+                        aria-controls="platform-panel"
+                        id={`platform-tab-${key}`}
                         className={`lp-platform-tab ${active ? 'lp-platform-tab--active' : ''}`}
                         onClick={() => setSelectedPlatform(key)}
                       >
@@ -885,7 +918,13 @@ export default function Landing() {
                 </p>
               </div>
 
-              <div className="lp-platform-panel" role="tabpanel">
+              <div
+                className="lp-platform-panel"
+                id="platform-panel"
+                role="tabpanel"
+                aria-labelledby={`platform-tab-${selectedPlatform}`}
+                aria-live="polite"
+              >
                 <p className="lp-platform-hint">{activeGuide.hint}</p>
                 <ol className="lp-platform-steps">
                   {activeGuide.steps.map((text, idx) => (
@@ -931,6 +970,13 @@ export default function Landing() {
                         ? 'برخی از بخش‌ها در حال به‌روزرسانی زیرساخت هستند'
                         : 'در حال سنجش پایداری سرور...'}
                     </h2>
+                    <p className="lp-sr-only" role="status" aria-live="polite">
+                      {serviceStatus === 'checking'
+                        ? 'در حال بررسی وضعیت سرویس‌ها'
+                        : serviceStatus === 'healthy'
+                        ? 'وضعیت سرویس‌ها: پایدار'
+                        : 'وضعیت سرویس‌ها: نیاز به بررسی'}
+                    </p>
                   </div>
                   <p className="lp-status-sub">
                     پایش لحظه‌ای وضعیت سرویس‌ها و اتصالات سرور · به‌روزرسانی خودکار هر ۶۰ ثانیه
@@ -948,6 +994,8 @@ export default function Landing() {
                     type="button"
                     className={`lp-refresh-btn ${isRefreshing ? 'lp-refresh-btn--spin' : ''}`}
                     onClick={checkHealth}
+                    disabled={isRefreshing}
+                    aria-busy={isRefreshing}
                     title="بررسی مجدد وضعیت"
                     aria-label="بررسی مجدد وضعیت"
                   >
@@ -959,15 +1007,16 @@ export default function Landing() {
 
               <div className="lp-uptime-tracker">
                 <div className="lp-uptime-tracker__head">
-                  <span className="lp-uptime-label">پایداری ۳۰ روز گذشته</span>
-                  <span className="lp-uptime-pct">۹۹.۹۸٪ دسترس‌پذیری</span>
+                  <span className="lp-uptime-label">نمونهٔ نمایشی پایداری ۳۰ روز گذشته</span>
+                  <span className="lp-uptime-pct lp-uptime-pct--demo">آمار واقعی نیست</span>
                 </div>
-                <div className="lp-uptime-bars" aria-label="نمودار وضعیت پایداری روزانه">
+                  <div className="lp-uptime-bars" role="img" aria-label="نمونهٔ نمایشی: نمودار ۳۰ روزه پایداری. وضعیت واقعی فقط در کارت بالا نمایش داده میشود.">
                   {uptimeBars.map((b, idx) => (
                     <div
                       key={idx}
                       className={`lp-uptime-bar ${b.status === 'up' ? 'lp-uptime-bar--up' : 'lp-uptime-bar--down'}`}
-                      title={`روز ${b.day} قبل: وضعیت پایدار`}
+                      aria-hidden="true"
+                      title={`روز ${b.day} قبل: نمونهٔ نمایشی`}
                     />
                   ))}
                 </div>
@@ -984,9 +1033,9 @@ export default function Landing() {
                   </div>
                   <div className="lp-service-card__body">
                     <span className="lp-service-name">هستهٔ سامانه و وب‌سرور</span>
-                    <span className="lp-service-status">فعال و عملیاتی</span>
+                    <span className="lp-service-status">وضعیت سرویس از پینگ لحظهای بالا خوانده میشود</span>
                   </div>
-                  <span className="lp-service-badge lp-service-badge--ok">پایدار</span>
+                  <span className="lp-service-badge lp-service-badge--demo">نمایشی</span>
                 </div>
 
                 <div className="lp-service-card">
@@ -995,9 +1044,9 @@ export default function Landing() {
                   </div>
                   <div className="lp-service-card__body">
                     <span className="lp-service-name">پایگاه دادهٔ ابری</span>
-                    <span className="lp-service-status">متصل و همگام</span>
+                    <span className="lp-service-status">جزئیات اجزا توسط پینگ سلامت بررسی نمیشود</span>
                   </div>
-                  <span className="lp-service-badge lp-service-badge--ok">متصل</span>
+                  <span className="lp-service-badge lp-service-badge--demo">نمایشی</span>
                 </div>
 
                 <div className="lp-service-card">
@@ -1006,9 +1055,9 @@ export default function Landing() {
                   </div>
                   <div className="lp-service-card__body">
                     <span className="lp-service-name">ربات تلگرام و یادآوری‌ها</span>
-                    <span className="lp-service-status">برخط و پاسخگو</span>
+                    <span className="lp-service-status">وضعیت اجزا توسط پینگ سلامت بررسی نمیشود</span>
                   </div>
-                  <span className="lp-service-badge lp-service-badge--ok">برخط</span>
+                  <span className="lp-service-badge lp-service-badge--demo">نمایشی</span>
                 </div>
 
                 <div className="lp-service-card">
@@ -1017,9 +1066,9 @@ export default function Landing() {
                   </div>
                   <div className="lp-service-card__body">
                     <span className="lp-service-name">موتور هوش مصنوعی و تحلیل متن</span>
-                    <span className="lp-service-status">آماده به کار</span>
+                    <span className="lp-service-status">وضعیت اجزا توسط پینگ سلامت بررسی نمیشود</span>
                   </div>
-                  <span className="lp-service-badge lp-service-badge--ok">فعال</span>
+                  <span className="lp-service-badge lp-service-badge--demo">نمایشی</span>
                 </div>
               </div>
             </div>

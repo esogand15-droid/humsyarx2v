@@ -324,18 +324,13 @@ main {
   overflow-x: clip;
 }
 
-/* Scroll reveal (Landing.jsx adds .lp-js and .lp-reveal). One-time, transform + opacity only. */
+/* One-time reveal: only a short fade, no per-element slide or stagger. */
 html.lp-js .lp-reveal {
   opacity: 0;
-  transform: translateY(24px);
-  transition:
-    opacity 560ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 560ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  transition-delay: calc(var(--lp-i, 0) * 60ms);
+  transition: opacity 180ms ease-out;
 }
 html.lp-js .lp-reveal.is-in {
   opacity: 1;
-  transform: none;
 }
 @media (prefers-reduced-motion: reduce) {
   html.lp-js .lp-reveal {
@@ -407,6 +402,18 @@ img {
 }
 .lp-skip:focus {
   top: 8px;
+}
+
+.lp-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .lp-wrap {
@@ -668,11 +675,6 @@ img {
   border-radius: 50%;
   background: var(--lp-ok-fg);
   box-shadow: 0 0 8px var(--lp-ok-fg);
-  animation: lp-pulse-anim 2s infinite ease-in-out;
-}
-@keyframes lp-pulse-anim {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(0.85); }
 }
 
 .lp-hero h1 {
@@ -756,7 +758,6 @@ img {
   border-radius: 50%;
   background: radial-gradient(circle, rgba(14, 165, 233, 0.36) 0%, rgba(37, 99, 235, 0.16) 50%, transparent 72%);
   filter: blur(28px);
-  animation: lp-aura-pulse 4.5s infinite ease-in-out;
   pointer-events: none;
 }
 html[data-theme="light"] .lp-hero__aura {
@@ -766,11 +767,6 @@ html[data-theme="light"] .lp-hero__aura {
   html:not([data-theme="dark"]) .lp-hero__aura {
     background: radial-gradient(circle, rgba(37, 99, 235, 0.16) 0%, rgba(14, 165, 233, 0.10) 50%, transparent 72%);
   }
-}
-
-@keyframes lp-aura-pulse {
-  0%, 100% { opacity: 0.4; transform: scale(1); }
-  50% { opacity: 0.72; transform: scale(1.06); }
 }
 
 .lp-hero__emblem-frame {
@@ -823,35 +819,22 @@ html[data-theme="light"] .lp-hero__aura {
   flex-shrink: 0;
 }
 
-@keyframes lp-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-7px); }
-}
-@keyframes lp-float-reverse {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(7px); }
-}
-
 /* همهٔ برچسب‌ها درون کادر ویترین باقی می‌مانند (بدون آفست منفی) */
 .lp-float-badge--1 {
   top: 2%;
   inset-inline-start: 0;
-  animation: lp-float 4s infinite ease-in-out;
 }
 .lp-float-badge--2 {
   top: 4%;
   inset-inline-end: 0;
-  animation: lp-float-reverse 4.5s infinite ease-in-out;
 }
 .lp-float-badge--3 {
   bottom: 4%;
   inset-inline-start: 0;
-  animation: lp-float-reverse 4.2s infinite ease-in-out;
 }
 .lp-float-badge--4 {
   bottom: 2%;
   inset-inline-end: 0;
-  animation: lp-float 4.8s infinite ease-in-out;
 }
 
 @media (max-width: 1023px) {
@@ -977,6 +960,7 @@ html[data-theme="light"] .lp-hero__aura {
   line-height: 1.4;
   font-weight: 800;
   color: var(--lp-ink);
+  text-wrap: balance;
 }
 .lp-section__head p {
   margin: 10px 0 0;
@@ -1002,7 +986,6 @@ html[data-theme="light"] .lp-hero__aura {
   min-height: 44px;
   min-width: 0;
   padding: 10px 14px;
-  border-radius: 12px;
   border: 1px solid var(--lp-line);
   background: var(--lp-surface);
   color: var(--lp-ink-2);
@@ -1518,7 +1501,6 @@ html[data-theme="dark"] .lp-platform-tab--active,
 .lp-status-indicator__dot--up {
   background: var(--lp-ok-fg);
   box-shadow: 0 0 10px var(--lp-ok-fg);
-  animation: lp-pulse-anim 2s infinite ease-in-out;
 }
 .lp-status-indicator__dot--down {
   background: var(--lp-danger-fg);
@@ -1567,6 +1549,13 @@ html[data-theme="dark"] .lp-platform-tab--active,
 .lp-refresh-btn:hover {
   border-color: var(--lp-brand);
 }
+.lp-refresh-btn:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.lp-refresh-btn:disabled:hover {
+  border-color: var(--lp-line-strong);
+}
 .lp-refresh-btn--spin svg {
   animation: lp-spin 1s linear infinite;
 }
@@ -1593,6 +1582,14 @@ html[data-theme="dark"] .lp-platform-tab--active,
 .lp-uptime-pct {
   color: var(--lp-ok-fg);
   font-weight: 700;
+}
+.lp-uptime-pct--demo {
+  color: var(--lp-warn-fg);
+}
+.lp-service-badge--demo {
+  background: var(--lp-warn-bg);
+  color: var(--lp-warn-fg);
+  border: 1px solid var(--lp-warn-border);
 }
 .lp-uptime-bars {
   display: flex;
@@ -1958,26 +1955,25 @@ html[data-theme="light"] {
   box-shadow: inset 0 1px 0 var(--lg-spec), var(--lg-shadow);
 }
 
-/* کارتها و پنلها: سطح شیشهای کارت */
+/* Content stays matte; glass is reserved for the floating header/nav chrome. */
 .lp-card,
 .lp-step,
 .lp-service-card,
 .lp-preview-card,
 .lp-pillar-panel,
 .lp-faq__item {
-  background: var(--lg-tint-card);
-  backdrop-filter: var(--lg-blur-subtle);
-  -webkit-backdrop-filter: var(--lg-blur-subtle);
-  border: 1px solid var(--lg-edge);
-  box-shadow: inset 0 1px 0 var(--lg-spec), var(--lg-shadow-card);
+  background: var(--lp-surface);
+  border: 1px solid var(--lp-line);
+  box-shadow: var(--lp-card-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .lp-card:hover,
 .lp-step:hover,
 .lp-faq__item:hover {
-  border-color: var(--lg-edge-strong);
-  box-shadow: inset 0 1px 0 var(--lg-spec), var(--lg-shadow);
+  border-color: var(--lp-line-strong);
 }
-.lp-pillar-panel { box-shadow: inset 0 1px 0 var(--lg-spec), var(--lg-shadow); }
+.lp-pillar-panel { border-color: var(--lp-line-strong); }
 .lp-final {
   border: 1px solid var(--lg-edge);
   box-shadow: inset 0 1px 0 var(--lg-spec), var(--lg-shadow);
