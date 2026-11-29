@@ -108,6 +108,13 @@
   color: #fff;
 }
 
+.page-ov__chip:focus-visible,
+.page-ov__jump-go:focus-visible,
+.page-ov__add:focus-visible {
+  outline: 2px solid var(--hym-border-focus);
+  outline-offset: 2px;
+}
+
 .page-ov__jump {
   display: flex;
   align-items: center;
@@ -204,6 +211,24 @@
 @media (min-width: 1180px) {
   .page-ov__grid {
     grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .page-ov__bar {
+    gap: var(--hym-space-2);
+    padding-block: var(--hym-space-2);
+  }
+
+  .page-ov__chips {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+
+  .page-ov__chip,
+  .page-ov__jump,
+  .page-ov__add {
+    min-height: var(--hym-control-h-sm);
   }
 }
 

@@ -336,7 +336,7 @@ html.is-inking input,html.is-inking textarea,html.is-inking [contenteditable="tr
   justify-content: center !important;
   cursor: grab !important;
   position: relative !important;
-  transition: transform 0.2s var(--lg-spring, cubic-bezier(0.34, 1.32, 0.64, 1)) !important;
+  transition: transform var(--mo-fast) var(--mo-ease-out);
   user-select: none !important;
   touch-action: none !important;
   box-shadow: var(--lg-shadow, 0 1px 2px rgba(15, 23, 42, 0.05), 0 12px 32px -12px rgba(15, 23, 42, 0.2)) !important;

@@ -11,8 +11,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--hym-space-2, 8px);
-  padding: 6px var(--hym-space-3, 12px);
+  padding: var(--hym-space-1) var(--hym-space-3, 12px);
   border-bottom: 1px solid var(--hym-hairline, var(--line));
+  background: var(--hym-bar-bg);
 }
 
 .aic-embed-ctx {
@@ -34,7 +35,13 @@
 .aic-embed-actions {
   flex: none;
   display: flex;
-  gap: 2px;
+  align-items: center;
+  gap: var(--hym-space-1);
+}
+
+.aic-embed-actions .iconbtn {
+  min-width: var(--hym-control-h-sm);
+  min-height: var(--hym-control-h-sm);
 }
 
 .aic--embedded .aic-hero {

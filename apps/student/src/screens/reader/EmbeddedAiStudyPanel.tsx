@@ -6,6 +6,7 @@ import { Icon } from '../../icons';
 import type { IconName } from '../../icons/sprite';
 import { ai, type AiStatus } from '../../lib/ai';
 import { faNum } from '../../lib/fa';
+import { prefersReducedMotion } from '../../lib/motion';
 import { ChatMessage } from '../ai/ChatMessage';
 import { Composer, type ComposerHandle } from '../ai/Composer';
 import { useAiChat } from '../ai/useAiChat';
@@ -309,7 +310,10 @@ export function EmbeddedAiStudyPanel({ fileId, bookletName, page }: Props) {
             className="aic-jump"
             onClick={() => {
               stickRef.current = true;
-              scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+              scrollRef.current?.scrollTo({
+                top: scrollRef.current.scrollHeight,
+                behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+              });
             }}
             aria-label="رفتن به آخرین پیام"
           >

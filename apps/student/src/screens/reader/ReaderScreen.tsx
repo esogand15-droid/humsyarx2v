@@ -175,6 +175,19 @@ export function ReaderScreen() {
   }, []);
 
   // جابه‌جایی مقیاس جداکننده پنل‌ها در دسکتاپ
+  const clampSideWidth = (width: number) => Math.max(280, Math.min(window.innerWidth * 0.52, width));
+
+  const handleDividerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    let next: number | null = null;
+    if (e.key === 'ArrowLeft') next = sideWidth + 24;
+    if (e.key === 'ArrowRight') next = sideWidth - 24;
+    if (e.key === 'Home') next = 280;
+    if (e.key === 'End') next = window.innerWidth * 0.52;
+    if (next === null) return;
+    e.preventDefault();
+    setSideWidth(clampSideWidth(next));
+  };
+
   const handleDividerPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
     dividerCleanupRef.current?.();
@@ -184,8 +197,7 @@ export function ReaderScreen() {
 
     const onPointerMove = (ev: PointerEvent) => {
       const delta = startX - ev.clientX;
-      const newWidth = Math.max(280, Math.min(window.innerWidth * 0.52, initialWidth + delta));
-      setSideWidth(newWidth);
+      setSideWidth(clampSideWidth(initialWidth + delta));
     };
 
     const onPointerUp = () => {
@@ -349,8 +361,15 @@ export function ReaderScreen() {
             <div className="reader-shell">
               <Suspense
                 fallback={
-                  <div className="reader__center" aria-busy="true">
-                    <span className="small">در حال آماده‌سازی نمایشگر…</span>
+                  <div
+                    className="reader__center reader-view-loading"
+                    role="status"
+                    aria-live="polite"
+                    aria-busy="true"
+                  >
+                    <span className="ds-skel ds-skel--title reader-view-loading__title" aria-hidden="true" />
+                    <span className="ds-skel ds-skel--card reader-view-loading__paper" aria-hidden="true" />
+                    <span className="reader-view-loading__label">در حال آماده‌سازی نمایشگر…</span>
                   </div>
                 }
               >
@@ -428,8 +447,17 @@ export function ReaderScreen() {
             <>
               <div
                 className={`study-workspace__divider ${isDraggingDivider ? 'is-dragging' : ''}`}
+                role="separator"
+                tabIndex={0}
+                aria-orientation="vertical"
+                aria-label="جداکنندهٔ پنل مطالعه"
+                aria-valuemin={280}
+                aria-valuemax={Math.round(window.innerWidth * 0.52)}
+                aria-valuenow={Math.round(sideWidth)}
+                aria-valuetext={`عرض پنل ${faNum(Math.round(sideWidth))} پیکسل؛ با کلیدهای چپ و راست تغییر دهید`}
                 onPointerDown={handleDividerPointerDown}
-                title="برای تغییر عرض بکشید"
+                onKeyDown={handleDividerKeyDown}
+                title="برای تغییر عرض بکشید یا از کلیدهای چپ و راست استفاده کنید"
               >
                 <div className="study-workspace__divider-handle" />
               </div>

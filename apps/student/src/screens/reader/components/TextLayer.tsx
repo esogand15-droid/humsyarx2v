@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useRef, useState, useCallback, useImperativeHandle, forwardRef } from 'react';
+import { prefersReducedMotion } from '../../../lib/motion';
 
 export interface TextItem {
   str: string;
@@ -171,7 +172,7 @@ const TextLayer = forwardRef<TextLayerRef, TextLayerProps>(({
     // Scroll to first match
     const firstMatchSpan = spansRef.current.get(searchMatches[0]);
     if (firstMatchSpan && containerRef.current) {
-      firstMatchSpan.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      firstMatchSpan.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
     }
   }, [searchQuery, searchMatches, pdfToCss]);
 
@@ -264,7 +265,7 @@ const TextLayer = forwardRef<TextLayerRef, TextLayerProps>(({
   const scrollToMatch = useCallback((index: number) => {
     const span = spansRef.current.get(searchMatches[index]);
     if (span && containerRef.current) {
-      span.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      span.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
       // Update current match highlight
       matchHighlightsRef.current.forEach(idx => {
         spansRef.current.get(idx)?.classList.remove('text-layer__match--current');

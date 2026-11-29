@@ -5,6 +5,7 @@ import { DsButton, DsEmpty, DsSkeleton } from '../../design/components';
 import { Icon } from '../../icons';
 import { apiCall } from '../../lib/api';
 import { enDigits } from '../../lib/fa';
+import { prefersReducedMotion } from '../../lib/motion';
 import { fa } from '../../lib/library';
 import {
   bookmarks,
@@ -1038,7 +1039,7 @@ export function ProtectedReaderView({
       });
       const el = pageRefs.current.get(clamped);
       if (el) {
-        el.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', block: 'start' });
+        el.scrollIntoView({ behavior: instant || prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
       }
       setCurrentPage(clamped);
       if (manifest) {
@@ -1333,7 +1334,7 @@ export function ProtectedReaderView({
     if (!newInsertId) return;
     const raf = window.requestAnimationFrame(() => {
       const el = scrollRef.current?.querySelector<HTMLElement>(`[data-insert-id="${newInsertId}"]`);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
     });
     const t = window.setTimeout(() => setNewInsertId(null), 900);
     return () => {

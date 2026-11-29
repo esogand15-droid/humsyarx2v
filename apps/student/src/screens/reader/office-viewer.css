@@ -55,6 +55,7 @@
   gap: 10px;
   border-inline-end: 1px solid var(--line);
   background: var(--paper-2);
+  scrollbar-width: thin;
 }
 
 .slides-thumb {
@@ -68,7 +69,13 @@
   color: inherit;
   cursor: pointer;
   text-align: start;
+  min-height: var(--hym-control-h-sm);
   transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.slides-thumb:focus-visible {
+  outline: 2px solid var(--hym-border-focus);
+  outline-offset: 2px;
 }
 
 .slides-thumb.is-active {
@@ -102,6 +109,8 @@
 
 .slides-stage-frame {
   width: 100%;
+  max-inline-size: 980px;
+  margin-inline: auto;
   transition: width 0.15s ease;
 }
 

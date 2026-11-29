@@ -46,10 +46,14 @@
   transition: background-color 120ms ease, transform 120ms ease;
 }
 
-.ink-sel-menu__btn:hover,
-.ink-sel-menu__btn:focus-visible {
+.ink-sel-menu__btn:hover {
   background: rgba(255, 255, 255, 0.12);
-  outline: none;
+}
+
+.ink-sel-menu__btn:focus-visible {
+  background: var(--lg-spec);
+  outline: 2px solid var(--hym-role-ai-solid);
+  outline-offset: 1px;
 }
 
 .ink-sel-menu__btn:active {
@@ -103,6 +107,11 @@
 
 .ink-sel-menu__swatch:hover {
   transform: scale(1.12);
+}
+
+.ink-sel-menu__swatch:focus-visible {
+  outline: 2px solid var(--hym-role-ai-solid);
+  outline-offset: 2px;
 }
 
 .ink-sel-menu__note {
