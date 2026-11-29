@@ -72,7 +72,7 @@ from backend.database.database import db
 from backend.services import image_jobs
 from backend.services.ai_solver import (
     enhance_image_prompt,
-    flow_provider_health,
+    flow_provider_health, web2api_provider_info,
 )
 from backend.core.time_utils import now_utc, parse_machine_datetime, today_tehran, utc_now_iso
 
@@ -2200,6 +2200,7 @@ _IMG_ADMIN_NOTIFY_CODES = {
     "FLOW_NO_SUB": "اشتراک useapi/Flow تمام یا غیرفعال شده — از useapi.net تمدید کن یا provider تصویر را در پنل عوض کن.",
     "FLOW_NO_EMAIL": "ایمیل اکانت Flow در پنل مدیریت تنظیم نشده است.",
     "FLOW_UNHEALTHY": "سلامت useapi/Flow تأیید نشد — توکن/ایمیل/دسترسی سرور به api.useapi.net را بررسی کن.",
+    "WEB2API_UNHEALTHY": "پل WebAI2API سالم نیست — سرویس پل، لاگین اکانت و آدرس WEB2API_BASE را بررسی کن.",
     "IMAGE_AUTH_ERROR": "کلید provider تصویر نامعتبر است — از پنل مدیریت کلید مربوطه را بروزرسانی کن.",
 }
 _IMG_ADMIN_NOTIFY_MIN_GAP = 1800.0
@@ -2254,7 +2255,7 @@ async def _run_image_job(job_id: str, uid: int, prompt: str, aspect_ratio: str,
             await image_jobs.mark_failed(job_id, "FLOW_NO_EMAIL", "ایمیل اکانت Flow تنظیم نشده است")
             return
 
-        # 🩺 سلامت provider (فقط flow) — ناسالم = job ناموفق با پیام شفاف
+        # 🩺 سلامت provider (flow / web2api) — ناسالم = job ناموفق با پیام شفاف
         if provider == "flow":
             ok, detail = await flow_provider_health(key, config.get("flow_email") or "",
                                                     config.get("flow_base") or "")
@@ -2263,6 +2264,17 @@ async def _run_image_job(job_id: str, uid: int, prompt: str, aspect_ratio: str,
                     job_id, "FLOW_UNHEALTHY",
                     "سرویس تصویر موقتاً در دسترس نیست — کمی بعد دوباره امتحان کن.")
                 logger.warning("image job %s provider unhealthy: %s", job_id, detail)
+                await _notify_image_admin("FLOW_UNHEALTHY")
+                return
+        elif provider == "web2api":
+            info = await web2api_provider_info(key, config.get("web2api_base") or "")
+            if not info.get("ok"):
+                await image_jobs.mark_failed(
+                    job_id, "WEB2API_UNHEALTHY",
+                    "سرویس تصویر موقتاً در دسترس نیست — کمی بعد دوباره امتحان کن.")
+                logger.warning("image job %s web2api unhealthy: %s",
+                               job_id, info.get("detail"))
+                await _notify_image_admin("WEB2API_UNHEALTHY")
                 return
 
         # ✍️ ارتقای پرامپت فارسی → انگلیسی توصیفی (شکست = پرامپت اصلی)

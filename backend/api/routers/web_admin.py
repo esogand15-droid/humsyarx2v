@@ -60,6 +60,7 @@ from backend.services.ai_solver import (save_persona, delete_persona, generate_b
                        list_api_keys_for_provider, test_all_keys_for_provider,
                        run_with_key_failover, list_image_models, probe_models,
                        get_models_health, merge_models_with_health,
+                       web2api_provider_info,
                        generate_image, AiImageError, IMAGE_ASPECT_RATIOS,
                        IMAGE_SIZES, IMAGE_PROMPT_MAX, IMAGE_PROMPT_MIN,
                        IMAGE_MODEL_CATALOG, DEFAULT_IMAGE_MODEL,
@@ -7186,11 +7187,45 @@ async def wa_ai_image_models(refresh: bool = Query(False),
                              user=Depends(_perm("ai.manage"))):
     """مدل‌های تصویر گوگل: زنده از ListModels + تضمین حضور مدل‌های اصلی کاتالوگ + سلامت + نشان رایگان."""
     cfg = await ai_admin_api.get_ai_config()
-    provider = "gemini"
-    listing = await list_image_models(provider, refresh=refresh)
+    # 🌉 وقتی provider تصویر web2api است، فهرست زنده را از خود پل بگیر
+    # (قرارداد OpenAI-compatible: GET /v1/models → data[].id).
+    provider = (cfg.get("image_provider") or "gemini").strip()
+    if provider not in ("gemini", "flow", "web2api"):
+        provider = "gemini"
+    if provider == "web2api":
+        info = await web2api_provider_info(
+            (cfg.get("image_api_key") or ""),
+            cfg.get("web2api_base") or "", refresh=refresh)
+        listing = {
+            "models": info.get("models") or [],
+            "fallback": not info.get("ok"),
+            "error": info.get("detail") or None,
+        }
+    else:
+        listing = await list_image_models(provider, refresh=refresh)
     raw_models = list(listing.get("models") or [])
     by_id = {m.get("id"): dict(m) for m in raw_models if m.get("id") and "/" not in m.get("id", "")}
     # تضمین حضور مدل‌های اصلی کاتالوگ گوگل + مدل‌های Flow (nano-banana) با برچسب فارسی کامل
+    if provider == "web2api":
+        models = list(listing.get("models") or [])
+        return {
+            "provider": "web2api",
+            "models": models,
+            "fallback": listing.get("fallback"),
+            "error": listing.get("error"),
+            "aspect_ratios": list(IMAGE_ASPECT_RATIOS),
+            "image_sizes": list(IMAGE_SIZES),
+            "current_model": cfg.get("image_model") or "google_flow/gemini-2.5-flash-image-preview",
+            "image_enabled": bool(cfg.get("image_enabled", True)),
+            "image_daily_limit": int(cfg.get("image_daily_limit") if cfg.get("image_daily_limit") is not None else 5),
+            "image_size": cfg.get("image_size") or "1K",
+            "image_provider": "web2api",
+            "flow_email": "",
+            "flow_base": "",
+            "web2api_base": cfg.get("web2api_base") or "",
+            "web2api_healthy": bool(listing.get("fallback") is not True),
+        }
+
     ordered_raw = []
     for mid, label, is_free in IMAGE_MODEL_CATALOG:
         if not (mid.startswith("gemini") or mid.startswith("nano-banana")):

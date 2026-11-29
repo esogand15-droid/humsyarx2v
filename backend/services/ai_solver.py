@@ -151,7 +151,7 @@ PROVIDERS = {
     # به OpenAI-compatible تبدیل می‌کند. تولید تصویر از مسیر chat/completions
     # برمی‌گردد (تصویر داخل متن پاسخ). ⚠️ فقط برای تصویر؛ چت پشتیبانی نمی‌شود.
     'web2api': {
-        'label': '🌉 WebAI2API — پل وب Gemini/Flow (سلف‌هاست)',
+        'label': '🌉 WebAI2API — Google Flow / Nano Banana (پیشنهادی، سلف‌هاست)',
         'url': 'http://127.0.0.1:3000/v1',
         'vision': True, 'images': True,
         'chat': False,   # ⚠️ فقط تصویر — در فهرست providerهای چت نیاید
@@ -668,6 +668,63 @@ async def flow_provider_health(api_key: str, email: str, base_url: str | None = 
     if not ok:
         logger.warning("flow provider unhealthy: %s", detail)
     return ok, detail
+
+
+# 🌉 WebAI2API (foxhui/WebAI2API) — سلامت + فهرست زندهٔ مدلها
+# سورس: GET /v1/models → {data:[{id, ...}]}  (همان قرارداد OpenAI-compatible)
+_WEB2API_MODELS_CACHE_TTL = 600.0
+_web2api_models_cache: dict = {'at': 0.0, 'models': [], 'detail': '', 'ok': None}
+
+
+async def web2api_provider_info(api_key: str, base_url: str | None = None,
+                                 force: bool = False) -> dict:
+    """بررسی سلامت پل + فهرست مدلهای زنده. fail-closed: خطا = ناسالم.
+
+    خروجی: {ok, detail, models:[{id,label,free}]}"""
+    global _web2api_models_cache
+    now = time.monotonic()
+    if (not force and _web2api_models_cache['ok'] is not None
+            and (now - _web2api_models_cache['at']) < _WEB2API_MODELS_CACHE_TTL):
+        return {
+            'ok': bool(_web2api_models_cache['ok']),
+            'detail': _web2api_models_cache['detail'],
+            'models': list(_web2api_models_cache['models']),
+        }
+    base = ((base_url or '').strip() or 'http://127.0.0.1:3000/v1').rstrip('/')
+    ok, detail, models = False, '', []
+    try:
+        async with _image_http_client(20) as client:
+            resp = await client.get(
+                f"{base}/models",
+                headers={'Authorization': f'Bearer {api_key}', 'Accept': 'application/json'})
+        if resp.status_code == 200:
+            data = resp.json() or {}
+            rows = data.get('data') or data.get('models') or []
+            for m in rows:
+                if not isinstance(m, dict):
+                    continue
+                mid = str(m.get('id') or '').strip()
+                if not mid:
+                    continue
+                # فقط مدلهایی که پل تصویر سرو میکند (Google Flow + Nano Banana)
+                if mid.startswith(('google_flow/', 'gemini-', 'imagen-')):
+                    models.append({
+                        'id': mid,
+                        'label': str(m.get('name') or m.get('displayName') or mid),
+                        'free': True,
+                    })
+            if models:
+                ok = True
+            else:
+                detail = 'پل پاسخ داد ولی مدل تصویر معرفی نکرد'
+        else:
+            detail = f'HTTP {resp.status_code}'
+    except Exception as exc:
+        detail = f'{type(exc).__name__}: اتصال به پل برقرار نشد'
+    _web2api_models_cache = {'at': now, 'ok': ok, 'detail': detail, 'models': models}
+    if not ok:
+        logger.warning("web2api provider unhealthy: %s", detail)
+    return {'ok': ok, 'detail': detail, 'models': models}
 
 
 # ✍️ ارتقای پرامپت تصویر: فارسی → انگلیسی توصیفی (یک فراخوانِ کوچک؛ شکست = استفاده از اصلی)

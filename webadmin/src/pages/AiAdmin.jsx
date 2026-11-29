@@ -242,7 +242,7 @@ function AiImageStudio({ cfg, me, onSaved }) {
             <select className="inp" value={botProvider} onChange={e => switchProvider(e.target.value)}>
               <option value="gemini">🧠 گوگل Gemini — کلید AI Studio</option>
               <option value="flow">🌊 Google Flow — useapi.net</option>
-              <option value="web2api">🌉 WebAI2API — پل سلف‌هاست</option>
+              <option value="web2api">🌉 WebAI2API — Google Flow / Nano Banana (پیشنهادی)</option>
             </select>
           </label>
           {botProvider === 'web2api' ? (
@@ -314,19 +314,23 @@ function AiImageStudio({ cfg, me, onSaved }) {
 
       <div className="panel panel-pad">
         <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <b>🎨 مدل‌های تولید تصویر گوگل (Gemini) — تست واقعی و انتخاب</b>
+          <b>🎨 مدل‌های تولید تصویر {botProvider === 'web2api' ? 'روی پل WebAI2API' : 'گوگل (Gemini)'} — تست واقعی و انتخاب</b>
           <span className="row">
             <button className="btn sm" onClick={() => loadModels(true)}>🔄 تازه‌سازی</button>
             <button className="btn sm" disabled={probing} onClick={probe}>{probing ? '⏳ در حال تست واقعی ساخت عکس…' : '🧪 تست زنده‌بودن (واقعی)'}</button>
           </span>
         </div>
         <div className="muted" style={{ marginTop: 6, fontSize: 'var(--fs-caption)' }}>
-          فقط مدل‌های تصویر گوگل نمایش داده می‌شوند. دکمه «🧪 تست زنده‌بودن» یک تصویر واقعی آزمایشی با هر مدل می‌سازد تا دقیقاً مشخص شود کدام مدل روی کلید شما فعال و رایگان است.
+          {botProvider === 'web2api'
+            ? 'فهرست زنده از GET /v1/models پل خوانده می‌شود. مدل‌ها به شکل google_flow/... هستند و عکس‌ها مستقیماً از طریق پل ساخته می‌شوند — بدون نیاز به useapi.'
+            : 'فقط مدل‌های تصویر گوگل نمایش داده می‌شوند. دکمه «🧪 تست زنده‌بودن» یک تصویر واقعی آزمایشی با هر مدل می‌سازد.'}
         </div>
         {err && <div className="muted" style={{ color: 'var(--c-bad, #d24)', marginTop: 8 }}>{err}</div>}
         <div style={{ marginTop: 10, maxHeight: 300, overflowY: 'auto' }}>
           {models === null ? <span className="muted">…</span> : !models.length ? (
-            <div className="muted">مدلی یافت نشد — ابتدا کلید API گوگل ثبت کن و «تازه‌سازی» را بزن.</div>
+            <div className="muted">{botProvider === 'web2api'
+              ? 'مدلی یافت نشد — پل WebAI2API را روشن کن، اکانت گوگل را در آن لاگین کن و «تازه‌سازی» را بزن.'
+              : 'مدلی یافت نشد — ابتدا کلید API گوگل ثبت کن و «تازه‌سازی» را بزن.'}</div>
           ) : models.map(m => (
             <div key={m.id} className="row" style={{ justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--c-line, #eee)', gap: 8, flexWrap: 'wrap' }}>
               <label className="row" style={{ gap: 8, cursor: 'pointer', flex: 1, minWidth: 220 }}>
