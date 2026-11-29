@@ -110,5 +110,19 @@ class BotJalaliContracts(unittest.TestCase):
         self.assertNotIn('بی‌صدا تا {wallet_muted}', src)
 
 
+class StudentWebJalaliContracts(unittest.TestCase):
+    """apps/student user-visible dates must pass through lib/fa helpers."""
+
+    def test_nickname_cooldown_uses_fa_date(self):
+        src = read('apps', 'student', 'src', 'screens', 'MeScreen.tsx')
+        self.assertIn("faDate(profileUser.next_change_at, 'تاریخی اعلام نشده')", src)
+        self.assertNotIn('تغییر لقب بعدی از: {profileUser.next_change_at}', src)
+
+    def test_fa_helpers_are_imported(self):
+        src = read('apps', 'student', 'src', 'screens', 'MeScreen.tsx')
+        self.assertIn("from '../lib/fa'", src)
+        self.assertIn('faDate', src)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -8,7 +8,7 @@ import { DsBadge, DsButton, DsCard, DsChip, DsSegmented } from '../design/compon
 import { Icon } from '../icons';
 import type { IconName } from '../icons';
 import { errorText } from '../lib/api';
-import { faDigits, faNum } from '../lib/fa';
+import { faDate, faDigits, faNum } from '../lib/fa';
 import { groupLabel, intakeLabel } from '../lib/intake';
 import { loadAccount, peekAccount, type AccountData } from '../lib/accountData';
 import {
@@ -714,7 +714,7 @@ export function MeScreen() {
               </div>
               {profileUser && !profileUser.can_change_nickname && profileUser.next_change_at && (
                 <span className="ds-field__hint">
-                  تغییر لقب بعدی از: {profileUser.next_change_at}
+                  تغییر لقب بعدی از: {faDate(profileUser.next_change_at, 'تاریخی اعلام نشده')}
                 </span>
               )}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>

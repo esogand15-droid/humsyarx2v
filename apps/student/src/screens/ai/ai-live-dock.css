@@ -31,7 +31,6 @@
   box-shadow: inset 0 0 14px rgb(255 255 255 / .45), 0 6px 18px color-mix(in srgb, var(--hym-accent) 35%, transparent);
   transform: scale(calc(1 + var(--ail-lvl) * .12));
   transition: transform 90ms linear, filter .3s ease, opacity .3s ease;
-  animation: ail-spin 7s linear infinite;
 }
 .ail-orb__core::after {
   content: ''; position: absolute; inset: 14%; border-radius: 50%;

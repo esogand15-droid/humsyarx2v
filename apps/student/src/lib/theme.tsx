@@ -15,11 +15,25 @@ function systemPrefersDark(): boolean {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
 }
 
+/**
+ * وقتی کاربر تمی ذخیره نکرده، داخل تلگرام از themeParams پیروی میکنیم تا
+ * رنگ صفحه با تم خود تلگرام هماهنگ باشد (همان ک较为Index.html).
+ */
+function telegramPrefersDark(): boolean {
+  const tg = (window as unknown as {
+    Telegram?: { WebApp?: { themeParams?: { color_scheme?: string }; initData?: string } };
+  }).Telegram?.WebApp;
+  if (!tg?.initData) return systemPrefersDark();
+  return tg.themeParams?.color_scheme !== 'light';
+}
+
 /** تم: روشن / تاریک / سیستم — انتخاب کاربر حفظ می‌شود. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem(KEY);
-    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'dark';
+    if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+    // بدون انتخاب صریح: داخل تلگرام تم آن را دنبال میکند، بیرون از آن سیستم.
+    return telegramPrefersDark() ? 'dark' : 'light';
   });
   const [sysDark, setSysDark] = useState(systemPrefersDark);
   const transitionTimerRef = useRef<number>(0);

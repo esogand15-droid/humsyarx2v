@@ -1,0 +1,25 @@
+# ⚡ تصویر Docker: فقط چیزهایی که واقعاً لازماند وارد context شوند.
+# قبل از این،COPY . . تقریباً ۲۴۰MB (.git + .venv + node_modules) را وارد لایه
+# میکرد؛ حجم image را بالا میبرد و دیپلوی روی PaaS را کند/پرحافظه میکرد.
+.git
+.gitignore
+.zcode
+.venv
+venv
+**/node_modules
+**/dist
+**/dist-*
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.egg-info
+tmp
+docs
+tests
+*.log
+.env
+.env.*
+!.env.example

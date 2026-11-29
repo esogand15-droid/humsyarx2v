@@ -1533,10 +1533,17 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
                 pass
         now_ts = asyncio.get_running_loop().time()
         if now_ts - float(_TRANSIENT_STATE["last_report"]) >= TRANSIENT_WINDOW_S:
-            _TRANSIENT_STATE["last_report"] = now_ts
             n = int(_TRANSIENT_STATE["count"])
+            # ⚡ NETWORK (2026-11-29): یک TimedOut تکی در long-poll کاملاً طبیعی است
+            # (PTB خودش تلاش مجدد میکند). پیام ادمین فقط وقتی که الگوی تکراری
+            #_real_ هست فرستاده شود. آستانه قابل تنظیم: TRANSIENT_REPORT_MIN.
+            threshold = max(1, int(os.getenv("TRANSIENT_REPORT_MIN", "5")))
+            if n < threshold:
+                logger.info(f"🌐 {n} خطای گذرای شبکه در ۱۰دقیقه (زیر آستانهٔ {threshold}) — پیام ادمین ارسال نشد")
+                return
+            _TRANSIENT_STATE["last_report"] = now_ts
             _TRANSIENT_STATE["count"] = 0
-            if ADMIN_ID and n:
+            if ADMIN_ID:
                 await safe_send(
                     context.bot, ADMIN_ID,
                     f"🌐 <b>{n} خطای گذرای شبکه</b> در {TRANSIENT_WINDOW_S // 60} دقیقه‌ی اخیر\n"
@@ -2255,6 +2262,12 @@ async def handle_ai_stream_stop(update: Update, context: ContextTypes.DEFAULT_TY
 # ══════════════════════════════════════════════════
 
 def build_application() -> Application:
+    # ⚡ NETWORK (2026-11-29): .read_timeout()/.pool_timeout() فقط روی client
+    # دوم (ارسال پیام) اثر میگذارند، نه getUpdates. client مخصوص polling بهصورت
+    # پیشفرض pool=1 / connect=5 / read=5 ثانیه میگیرد و هر بلینک کوتاه شبکه
+    # (یا idle-timeout پروکسی) تبدیل به TimedOut/ConnectError میشد که مکرراً
+    # به ادمین اطلاع داده میشد. حالا timeouts مخصوص getUpdates صریحاً تنظیم
+    # میشوند تا با long-poll (timeout=20) هماهنگ باشند.
     app = (
         ApplicationBuilder()
         .token(TOKEN)
@@ -2263,6 +2276,11 @@ def build_application() -> Application:
         .write_timeout(30)
         .connect_timeout(15)
         .pool_timeout(15)
+        .get_updates_read_timeout(35)
+        .get_updates_connect_timeout(15)
+        .get_updates_write_timeout(30)
+        .get_updates_pool_timeout(10)
+        .get_updates_connection_pool_size(2)
         .build()
     )
 
@@ -2912,7 +2930,11 @@ def _run_polling_with_retry(build_app):
             app.run_polling(
                 drop_pending_updates=drop_pending,
                 allowed_updates=Update.ALL_TYPES,
-                poll_interval=0.5,
+                poll_interval=1.0,
+                # ⚡ NETWORK: long-poll صریح 20s (پیشفرض 10s). get_updates_read_timeout
+                # بالا (35s) تضمین میکند که fan-out طبیعی به TimedOut تبدیل نشود.
+                timeout=20,
+                bootstrap_retries=2,
             )
             return  # خروج تمیز (SIGINT/stop) — نه کرش
         except (TimedOut, NetworkError, RetryAfter) as e:
@@ -2920,9 +2942,16 @@ def _run_polling_with_retry(build_app):
             delay = min(30, 2 ** min(attempt, 4))
             logger.error(
                 "⚠️ اتصال تلگرام در startup ناپایدار بود (%s: %s)؛ "
-                "تلاش مجدد در %d ثانیه — پروسه زنده می‌ماند تا "
+                "تلاش مجدد در %d ثانیه — پروسه زنده میماند تا "
                 "supervisor به FATAL نرود.",
                 type(e).__name__, e, delay)
+            # ⚡ OOM: بستن Application شکستخورده قبل از ساختن مورد بعدی. قبلاً هر
+            # retry یک Application + connection pool کاملاً جدید میساخت بدون آزادسازی
+            # قبلی و RSS رشد میکرد تا کانتینر با SIGKILL (137) میمرد.
+            try:
+                app.shutdown()
+            except Exception:
+                pass
             time.sleep(delay)
 
 

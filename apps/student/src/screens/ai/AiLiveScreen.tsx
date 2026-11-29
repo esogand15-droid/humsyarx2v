@@ -1158,7 +1158,7 @@ export function AiLiveScreen({ embedded = false, onClose }: { embedded?: boolean
       ) : (
         <div className="ais-live-stage">
           <div className="ais-head-row" style={{ justifyContent: 'center', marginBottom: 10 }}>
-            {/* 🎭 پرستیژ — نام مدل/ارائهدهنده به دانشجو نشان داده نمی‌شود */}
+            {/* پرستیژ — نام مدل/ارائهدهنده به دانشجو نشان داده نمی‌شود */}
             <DsBadge tone="neutral">{isTranslateModel ? 'ترجمهٔ زنده' : 'هوشیار زنده'}</DsBadge>
             {liveCfg?.usage && (
               <DsBadge tone={liveCfg.usage.unlimited ? 'success' : 'accent'}>

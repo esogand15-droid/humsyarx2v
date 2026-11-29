@@ -221,7 +221,7 @@ export function AiChatScreen() {
     return () => document.removeEventListener('keydown', onKey);
   }, [drawer]);
 
-  /* 🧠 پل تصویرساز — «عکس بساز» داخل چتِ عادی، بدون دکمهٔ جدا (پیش‌درآمد فاز ۵).
+  /* پل تصویرساز — «عکس بساز» داخل چتِ عادی، بدون دکمهٔ جدا (پیش‌درآمد فاز ۵).
      خروجی: کارت تصویر در همان گفتگو + برچسب هشدار + دانلود. شکست/انقضا = پیام شفاف فارسی. */
   const runImageIntent = useCallback(
     async (text: string): Promise<boolean> => {
@@ -264,7 +264,7 @@ export function AiChatScreen() {
         }
         settle({
           status: 'done',
-          text: failMsg || '⏳ ساخت تصویر طول کشید — از صفحهٔ «ساخت تصویر» دوباره امتحان کن.',
+          text: failMsg || 'ساخت تصویر طول کشید — کمی بعد دوباره امتحان کن.',
         });
       } catch (e) {
         const msg = aiErrorFrom(e);
@@ -278,7 +278,7 @@ export function AiChatScreen() {
   const send = useCallback(
     async (text: string) => {
       stickRef.current = true;
-      // 🧠 پل تصویرساز — نیتِ «عکس بساز» قبل از مسیرِ متنِ عادی؛ گیت‌ها داخل مسیرِ تصویرند
+      // پل تصویرساز — نیتِ «عکس بساز» قبل از مسیرِ متنِ عادی؛ گیت‌ها داخل مسیرِ تصویرند
       if (!blocked && status?.capabilities?.image !== false && detectImageIntent(text)) {
         return runImageIntent(text);
       }
@@ -527,7 +527,7 @@ export function AiChatScreen() {
                       <Icon name="i-file-text" size={14} />
                       <span>جزوه‌نویس هوشمند PDF</span>
                     </button>
-                    {/* 🧠 فاز ۵ — دکمهٔ جداگانهٔ عکسساز حذف شد: هوشیار خودش
+                    {/* فاز ۵ — دکمهٔ جداگانهٔ عکسساز حذف شد: هوشیار خودش
                         نیت «عکس بساز» را در چت تشخیص میدهد. صفحهٔ /ai/image
                         برای گالری و لینکهای قدیمی زنده میماند. */}
                   </div>

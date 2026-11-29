@@ -335,15 +335,10 @@
   color: var(--hym-text-primary);
 }
 .acct-credit__heart {
-  display: inline-block;
-  font-size: 1.05em;
+  display: inline-flex;
+  align-items: center;
+  color: var(--hym-role-danger-text, var(--danger));
   line-height: 1;
-  animation: acct-heartbeat 1.8s ease-in-out infinite;
-}
-@keyframes acct-heartbeat {
-  0%, 100% { transform: scale(1); }
-  25% { transform: scale(1.12); }
-  50% { transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
   .acct-credit__heart { animation: none; }

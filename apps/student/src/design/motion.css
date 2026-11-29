@@ -14,6 +14,10 @@
   --mo-ease-spring: cubic-bezier(0.32, 1.18, 0.42, 1);
   --mo-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --mo-press-scale: 0.97;
+  /* خروج ۶۵٪ ورود — پاسخ سریعتر از ورود احساس میشود (MD motion). */
+  --mo-exit: 130ms;
+  /* فاصلهٔ ورود ردیفها — ۳۰ms، نه ۲۲ms؛ هم ریتم واضحتر، هم ارزانتر. */
+  --mo-stagger-step: 30ms;
 }
 
 /* ── Bottom sheet ─────────────────────────────────────────── */
@@ -173,7 +177,7 @@
 /* Rows arrive sequentially without requiring inline --i styles. */
 .mo-stagger > * {
   animation: mo-row-in 220ms var(--mo-ease-out) both;
-  animation-delay: calc(var(--i, 0) * 22ms + 30ms);
+  animation-delay: calc(var(--i, 0) * var(--mo-stagger-step) + 30ms);
 }
 .mo-stagger > :nth-child(1) { --i: 0; }
 .mo-stagger > :nth-child(2) { --i: 1; }
@@ -235,6 +239,16 @@ html.theme-transition .aic-composer__box {
 a, button, [role="button"], input, label, select, textarea { touch-action: manipulation; }
 
 @media (prefers-reduced-motion: reduce) {
+  /* پوشش سراسری: تمام انیمیشنها (از جمله حلقههای تزئینی pulse-radar/mring/
+     skeleton-sweep) متوقف شوند. Brisbaneها حالت نهایی خود را میگیرند تا
+     محتوا مخفی نماند. */
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
   html .sheet,
   html .sheet[data-state="closing"],
   html .sheet-scrim,

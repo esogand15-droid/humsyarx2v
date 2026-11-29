@@ -108,13 +108,38 @@ export interface BadgesPayload {
   global: GlobalBadge[];
 }
 
+/** قرارداد واقعی backend/database/prestige.py::prestige_state(). */
+export interface PrestigeNext {
+  kind?: 'div' | 'rank' | 'challenge' | 'none';
+  needed?: number;
+  have?: number;
+  span?: number;
+  ready?: boolean;
+  label?: string;
+  to_rank?: string;
+  to_div?: number;
+}
+
 export interface PrestigeState {
+  /* قرارداد واقعی backend/database/prestige.py::prestige_state(). */
+  rank_key?: string;
+  rank_idx?: number;
+  title?: string;
+  icon?: string;
+  color?: string;
+  gradient?: string;
+  div?: number;
+  roman?: string;
+  stars?: string;
+  prestige_xp?: number;
+  effective_xp?: number;
+  next?: PrestigeNext;
+  /* فیلدهای قدیمی که هنوز در برخی صفحات (v5) خوانده میشوند — برای سازگاری. */
   tier?: number;
   tier_name?: string;
   tier_icon?: string;
   tier_color?: string;
   xp?: number;
-  effective_xp?: number;
   next_tier_xp?: number | null;
   privacy_public?: boolean;
 }

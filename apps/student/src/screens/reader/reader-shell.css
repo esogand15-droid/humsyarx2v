@@ -29,6 +29,7 @@ html.is-inking input,html.is-inking textarea,html.is-inking [contenteditable="tr
   display: flex;
   width: 100%;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: var(--paper-read);
   position: relative;
@@ -384,7 +385,7 @@ html.is-inking input,html.is-inking textarea,html.is-inking [contenteditable="tr
   border-radius: 9999px;
   background: rgba(0, 242, 254, 0.12);
   border: 1px solid rgba(0, 242, 254, 0.35);
-  color: var(--cyan, var(--pal-cyan-neon));
+  color: var(--hym-role-ai-text);
   font-family: inherit;
   font-size: 11px;
   font-weight: 700;
@@ -396,7 +397,7 @@ html.is-inking input,html.is-inking textarea,html.is-inking [contenteditable="tr
 }
 .ink-stepper-btn:hover {
   background: rgba(0, 242, 254, 0.24);
-  border-color: var(--cyan, var(--pal-cyan-neon));
+  border-color: var(--hym-role-ai-text);
   transform: scale(1.04);
   box-shadow: none;
 }
@@ -523,7 +524,7 @@ html.is-inking input,html.is-inking textarea,html.is-inking [contenteditable="tr
 .embedded-ai-sender-name {
   font-size: 11px;
   font-weight: 800;
-  color: var(--pal-cyan-neon);
+  color: var(--hym-role-ai-text);
 }
 .embedded-ai-text {
   white-space: pre-wrap;

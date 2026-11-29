@@ -767,7 +767,7 @@ html.dark {
   --hym-radius-card:    16px;
   --hym-radius-sheet:   24px;
 
-  --hym-control-h-sm: 36px;
+  --hym-control-h-sm: 44px;   /* حداقل هدف لمسی؛ کوچکتر ازاین قابل لمس نیست */
   --hym-control-h-md: 44px;     /* = touch minimum */
   --hym-control-h-lg: 52px;
 
@@ -933,6 +933,9 @@ html.dark {
    ────────────────────────────────────────────────────────────────────── */
 
 :root {
+  /* ارتفاع کیبورد نرم؛ توسط lib/keyboard.ts از visualViewport بهروز میشود. */
+  --kb: 0px;
+
   /* ── 3-Tier Layout Tokens ── */
   --hym-sidebar-w:        256px;
   --hym-rail-w:           72px;

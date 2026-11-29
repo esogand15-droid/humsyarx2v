@@ -241,7 +241,8 @@
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--hym-space-2);
   margin-block-start: var(--hym-space-2);
 }
-.aic-imgcard__warn { flex: 1; min-width: 16ch; font-size: var(--hym-fs-caption); line-height: var(--hym-lh-body); color: var(--hym-text-muted); }
+.aic-imgcard__warn { display: inline-flex; align-items: center; gap: 5px; flex: 1; min-width: 16ch; font-size: var(--hym-fs-caption); line-height: var(--hym-lh-body); color: var(--hym-text-muted); }
+.aic-imgcard__warn svg { flex: 0 0 auto; color: var(--hym-role-schedule-text); }
 .aic-imgcard__dl {
   display: inline-flex; align-items: center; gap: var(--hym-space-1); flex: 0 0 auto;
   min-height: 32px; padding-inline: var(--hym-space-2);

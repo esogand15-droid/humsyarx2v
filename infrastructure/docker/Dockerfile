@@ -135,7 +135,6 @@ COPY docker/start_botapi.sh /usr/local/bin/start_botapi.sh
 RUN set -eu; \
     chmod 0755 /entrypoint.sh; \
     chmod 0755 /usr/local/bin/start_botapi.sh; \
-    chmod 0755 /usr/local/bin/telegram-bot-api || true; \
     test -x /entrypoint.sh                || { echo "Dockerfile selfcheck: /entrypoint.sh executable نیست"; exit 1; }; \
     test -f /etc/supervisor/conf.d/supervisord.conf \
                                           || { echo "Dockerfile selfcheck: supervisord.conf کپی نشده"; exit 1; }; \

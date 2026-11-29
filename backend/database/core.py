@@ -30,23 +30,28 @@ class DBCore:
         if not uri:
             raise ValueError("❌ MONGODB_URI در متغیرهای محیطی تنظیم نشده است!")
 
-        # 🚀 PERF-O1: Pool tuned for 2 processes (bot+api) on 1 Railway container (2c/1GB)
-        # maxPool 30 → API(uvicorn threads) + bot(conversation handlers) + 13 apscheduler jobs
-        # no longer queue instantly under burst (e.g. /api/admin/analytics fan-out 14 queries)
-        self.client = motor.motor_asyncio.AsyncIOMotorClient(
-            uri,
+        # 🚀 PERF-O1 / ⚡ OOM (2026-11-29): Pool tuned for 2 processes (bot+api) on
+        # 1 small Railway container. Defaults lowered 30→15 / 5→1 because each of
+        # the two processes opened 5 sockets + 3 compression contexts at import,
+        # contributing to the SIGKILL (code 137) on deploy. Still env-overridable.
+        # Compression contexts cost memory per connection; a small container gains
+        # little. Opt back in with MONGO_COMPRESSORS=1. PyMongo rejects compressors=None,
+        # so omit the keyword entirely when disabled.
+        _client_kwargs = dict(
             serverSelectionTimeoutMS=30000,
             connectTimeoutMS=20000,
             socketTimeoutMS=45000,
-            maxPoolSize=int(os.getenv("MONGO_MAX_POOL", "30")),
-            minPoolSize=int(os.getenv("MONGO_MIN_POOL", "5")),
+            maxPoolSize=int(os.getenv("MONGO_MAX_POOL", "15")),
+            minPoolSize=int(os.getenv("MONGO_MIN_POOL", "1")),
             maxIdleTimeMS=30000,
             waitQueueTimeoutMS=10000,
             heartbeatFrequencyMS=10000,
             retryWrites=True,
             retryReads=True,
-            compressors="zstd,snappy,zlib" if "compressors" not in uri else None,
         )
+        if "compressors" not in uri and os.getenv("MONGO_COMPRESSORS", "0") == "1":
+            _client_kwargs["compressors"] = "zstd,snappy,zlib"
+        self.client = motor.motor_asyncio.AsyncIOMotorClient(uri, **_client_kwargs)
         try:
             _db = self.client.get_default_database()
         except Exception:
@@ -539,8 +544,19 @@ class DBCore:
                 self._index(self.client['medicalbot']['question_bookmarks'],
                             [('user_id', 1), ('question_id', 1)], unique=True, background=True),
             ]
+            # ⚡ OOM (2026-11-29): 192 ایندکس همزمان => 192 coroutine + نتیجه +
+            # فشار CPU/Mongo موقع بوت (عامل SIGKILL 137). با semaphore تعداد
+            # ایندکسهای درحاجهت محدود میشود؛ ایندکسها backgroundاند و تأخیر
+            # چند ثانیهای بیخطر است. قابل تنظیم با MONGO_INDEX_CONCURRENCY.
+            index_limit = max(1, min(32, int(os.getenv("MONGO_INDEX_CONCURRENCY", "8"))))
+            index_sem = asyncio.Semaphore(index_limit)
+
+            async def _create_index(collection, keys, options):
+                async with index_sem:
+                    return await collection.create_index(*keys, **options)
+
             coros = [
-                collection.create_index(*keys, **options)
+                _create_index(collection, keys, options)
                 for collection, keys, options in index_specs
             ]
             results = await asyncio.gather(*coros, return_exceptions=True)

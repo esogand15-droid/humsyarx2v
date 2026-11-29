@@ -38,8 +38,13 @@
     }
 
     # ── 5. Static Assets Immutable Caching (Hashed Chunks) ──
+    # ⚡ PERF (2026-11-29): فونت/آیکون/برند و manifest و brand-app-icon هم اضافه
+    # شدند؛ قبلاً بدون Cache-Control هر بار بارگذاری صفحه دوباره از Python
+    # درخواست میشدند (مانیتورینگ: /fonts/* و /icons/* حدود ۹۰۰ms).
     @static {
         path /student/assets/* /admin/assets/* /landing-assets/*
+        path /fonts/* /icons/* /brand/*
+        path /student/manifest.webmanifest /student/brand-app-icon.webp /favicon.ico /favicon-64.png
     }
     header @static {
         Cache-Control "public, max-age=31536000, immutable"

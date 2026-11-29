@@ -16,6 +16,7 @@ import { App } from './App';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { UpdatedToast, UpdateOverlay } from './components/UpdateOverlay';
 import { IconSprite } from './icons';
+import { installKeyboardInsets } from './lib/keyboard';
 import { SessionProvider } from './lib/session';
 import { isChunkLoadError, recoverFromStaleBuild, registerStudentSW } from './lib/swUpdate';
 import { ThemeProvider } from './lib/theme';
@@ -49,4 +50,5 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
+installKeyboardInsets();
 registerStudentSW();

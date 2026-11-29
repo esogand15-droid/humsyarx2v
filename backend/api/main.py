@@ -81,9 +81,12 @@ async def lifespan(app: FastAPI):
         await get_shared_client()
     except Exception: pass
     # C5 (AUDIT): warm the MTProto client in the background so the first
-    # >20MB lecture video does not pay login/handshake latency. Opt-out with
-    # MEDIA_MTPROTO_WARMUP=0; never block startup on Telegram availability.
-    if os.getenv("MEDIA_MTPROTO_WARMUP", "1") != "0":
+    # >20MB lecture video does not pay login/handshake latency.
+    # ⚡ OOM (2026-11-29): پیشفرض به ۰ تغییر کرد. راهاندازی.client MTProto
+    # (Kurigram/Pyrogram با in_memory=True) در کنار بوت ربات و ۱۹۲ ایندکس،
+    # در دیپلوی قبل به SIGKILL (code 137) انجامید. با MEDIA_MTPROTO_WARMUP=1
+    # میشود دوباره روشنش کرد؛ سرویس ویدیو هنوز موقع نیاز client را میسازد.
+    if os.getenv("MEDIA_MTPROTO_WARMUP", "0") == "1":
         async def _warm_mtproto():
             try:
                 if os.getenv("MEDIA_MTPROTO_ENABLED", "1") == "0":
@@ -101,7 +104,16 @@ async def lifespan(app: FastAPI):
     # دیپلوی واقعی خیلی بیشتر از ۲ ثانیه طول می‌کشد؛ work وسط‌راه cancel و
     # هیچ‌وقت retry نمی‌شد (ایندکس/یونیک غیبی!). حالا: سقف سخاوتمندانه و
     # تلاش مجدد به‌صورت background task بدون بلاک‌کردن بالا آمدن سرور.
+    # ⚡ OOM (2026-11-29): bootstrap فقط یکبار اجرا شود. قبلاً وقتی تلاش ۸ثانیهای
+    # timeout میخورد، یک task تازه کل bootstrap (شامل ۱۹۲ ایندکس + migrationها)
+    # را دوباره اجرا میکرد و دو بسته باعث فشار حافظه/CPU موقع بوت میشدند.
+    _bootstrap_started = False
+
     async def _bootstrap_deferred() -> None:
+        nonlocal _bootstrap_started
+        if _bootstrap_started:
+            return
+        _bootstrap_started = True
         try:
             from backend.database.migrations import run_migrations
             await asyncio.wait_for(run_migrations(db), timeout=120.0)
@@ -399,15 +411,52 @@ async def _wa2_security_headers(request, call_next):
 # فقط بالای ۱KB — پاسخ‌های کوچک سربار نمی‌گیرند.
 # 🎬 استریم ویدیو/ویس (Range/206) هرگز فشرده نمیشود: gzip هدر
 # Content-Length را حذف میکند و seek در پلیر میشکند.
+#
+# ⚡ PERF (2026-11-29): داراییهای استاتیک (JS/CSS/فونت/عکس) دیگر در پایتون
+# فشرده نمیشوند. دلیل: تک-worker uvicorn در کانتینر ۱.۲CPU با gzip سطح ۹
+# روی ~1.6MB دارایی در هر بار بارگذاری صفحه، event-loop را اشباع میکرد و
+# حتی /api/health (که خودش حافظهای است) پشت صف ۱–۲ ثانیهای میماند. فشردهسازی
+# داراییها ذاتاً تکراری است (هر بازدید دوباره همان فایلها فشرده میشد) و باید
+# در لبه (nginx/Caddy) یا بصورت precompressed سرو شود، نه در Python.
+# فرمتهای ازپیشفشرده (.woff2/.webp/.png/.jpg)ASCII نیستند و gzip کردنشان
+# فقط CPU میسوزاند بدون کاهش حجم قابلتوجه.
 class _MediaAwareGZip(GZipMiddleware):
+    # مسیرهایی که نباید در پایتون فشرده شوند.
+    _SKIP_PREFIXES = (
+        "/api/health",
+        "/api/assets/",
+        "/student/assets/",
+        "/app/assets/",
+        "/admin/assets/",
+        "/pwa/assets/",
+        "/landing-assets/",
+        "/app/landing-assets/",
+        "/fonts/",
+        "/icons/",
+        "/brand/",
+        "/favicon",
+    )
+    _SKIP_SUFFIXES = (
+        ".js", ".css", ".woff", ".woff2", ".ttf", ".otf",
+        ".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".ico", ".svg",
+        ".webmanifest",
+    )
+
     async def __call__(self, scope, receive, send):
         if scope.get("type") == "http":
             path = scope.get("path") or ""
             has_range = any(k == b"range" for k, _v in scope.get("headers") or [])
-            # SSE (پاسخ زندهٔ هوشیار) هرگز فشرده نمی‌شود: gzip توکن‌ها را تا پر شدن بافر نگه می‌دارد
-            # و پاسخ به‌جای جریان کلمه‌به‌کلمه تکه‌تکه می‌رسد (Starlette 0.41 خودش SSE را مستثنا نمی‌کند).
+            # SSE (پاسخ زندهٔ هوشیار) هرگز فشرده نمیشود: gzip توکنها را تا پر شدن بافر نگه میدارد
+            # و پاسخ بهجای جریان کلمهبهکلمه تکهمتکه میرسد (Starlette 0.41 خودش SSE را مستثنا نمیکند).
             wants_sse = any(k == b"accept" and b"text/event-stream" in v for k, v in scope.get("headers") or [])
-            if has_range or wants_sse or "/preview/" in path or path.endswith("/stream"):
+            if (
+                has_range
+                or wants_sse
+                or "/preview/" in path
+                or path.endswith("/stream")
+                or path.startswith(self._SKIP_PREFIXES)
+                or path.lower().endswith(self._SKIP_SUFFIXES)
+            ):
                 await self.app(scope, receive, send)
                 return
         await super().__call__(scope, receive, send)
@@ -416,6 +465,8 @@ class _MediaAwareGZip(GZipMiddleware):
 app.add_middleware(
     _MediaAwareGZip,
     minimum_size=1000,
+    # سطح ۴ تقریباً همان نسبت فشردهسازی سطح ۹ را میدهد ولی ۲–۳ برابر سریعتر است.
+    compresslevel=4,
 )
 
 
@@ -1084,10 +1135,15 @@ async def _spa_cache_headers(request, call_next):
         path = _raw_path(request)   # 🛡 AUDIT-R4 — مسیر خام (ضدِ Host-header confusion)
     except Exception:
         path = ""
+    # ⚡ PERF (2026-11-29): فونت/آیکون/برند نام hashشده ندارند ولی عملاً تغییر
+    # نمیکنند؛ بدون Cache-Control هر بار بارگذاری صفحه دوباره درخواست میشدند
+    # (مانیتورینگ: /fonts/* و /icons/* حدود ۹۰۰ms). manifest و brand-app-icon
+    # هم نباید must-revalidate شوند. مسیرهای /app و /pwa در v5 حذف شدند.
     if (path.startswith("/admin/assets/")
             or path.startswith("/landing-assets/")
-            or path.startswith("/student/assets/")):
-        resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+            or path.startswith("/student/assets/")
+            or path.startswith(("/fonts/", "/icons/", "/brand/"))
+            or path.endswith(("manifest.webmanifest", "brand-app-icon.webp", "favicon-64.png"))):        resp.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     elif path == "/" or path == "/index.html":
         # لندینگ: همیشه تازه چک شود تا لینکهای تازه سریع دیده شوند
         if resp.headers.get("Cache-Control") is None and resp.status_code == 200:
