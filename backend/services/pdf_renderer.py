@@ -201,10 +201,12 @@ class WatermarkStamper:
 
     @staticmethod
     def _secret() -> str:
+        from backend.api.routers import web_reader
         return (
             os.getenv("READER_SIGNING_SECRET")
             or os.getenv("SESSION_SECRET")
-            or "humsyar-reader-secret-salt"
+            or os.getenv("TELEGRAM_TOKEN")
+            or web_reader.READER_SECRET
         )
 
     @classmethod

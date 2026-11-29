@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from backend.core.time_utils import utc_now_iso
+from backend.core.time_utils import now_utc, utc_now_iso
 
 logger = __import__('logging').getLogger(__name__)
 
@@ -74,7 +74,7 @@ async def create_job(uid: int, source: str, prompt_original: str,
         'file': '',           # نام فایل در storage_dir
         'mime': '',
         'size': 0,
-        'created_at': utc_now_iso(),
+        'created_at': now_utc(),
         'finished_at': None,
     })
     return job_id
