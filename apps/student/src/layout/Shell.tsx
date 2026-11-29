@@ -30,42 +30,19 @@ export function Shell({
   section?: DsSection;
 }) {
   const showNav = tabs ?? true;
-
-  if (variant === 'reader') {
-    return (
-      <HeaderProvider>
-        <SidebarProvider>
-          <div className="app-shell app-shell--reader" data-section={section}>
-            {children}
-          </div>
-        </SidebarProvider>
-      </HeaderProvider>
-    );
-  }
-
-  if (variant === 'bare') {
-    return (
-      <HeaderProvider>
-        <SidebarProvider>
-          <div className="app-shell app-shell--bare">{children}</div>
-        </SidebarProvider>
-      </HeaderProvider>
-    );
-  }
+  const immersive = variant === 'reader';
 
   return (
     <HeaderProvider>
       <SidebarProvider>
-        <div className={`app-shell${showNav ? ' app-shell--nav' : ''}`}>
-          {showNav && (
-            <a className="skip-link" href="#main-content">
-              پرش به محتوای اصلی
-            </a>
-          )}
+        <div className={`app-shell${showNav ? ' app-shell--nav' : ''}${immersive ? ' app-shell--reader' : ''}${variant === 'bare' ? ' app-shell--bare' : ''}`} data-section={section}>
+          <a className="skip-link" href="#main-content">
+            پرش به محتوای اصلی
+          </a>
           {showNav && <Sidebar />}
           <div className="main-stage">
             {showNav && <DesktopHeader />}
-            <main id="main-content" tabIndex={-1} className="stage-content" data-section={section}>
+            <main id="main-content" tabIndex={-1} className={`stage-content${immersive ? ' stage-content--immersive' : ''}`} data-section={section}>
               {children}
             </main>
             {showNav && <TabBar />}

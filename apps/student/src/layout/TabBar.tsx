@@ -65,6 +65,7 @@ export function TabBar() {
           end={t.to === '/'}
           className="ds-tabbar__item"
           data-section={t.section}
+          aria-label={t.label}
         >
           <span className="ds-tabbar__icon" aria-hidden="true">
             <Icon name={t.icon} size={24} />

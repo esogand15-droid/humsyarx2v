@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Sheet } from './Sheet';
 import { Chip } from './Chip';
 import { SkeletonStack } from './Skeleton';
@@ -34,7 +34,7 @@ function deviceIconFor(sess: UserSessionItem): IconName {
   return 'i-smartphone';
 }
 
-export function DeviceListPanel({ active }: { active: boolean }) {
+export function DeviceListPanel({ active, introId }: { active: boolean; introId?: string }) {
   const [sessions, setSessions] = useState<UserSessionItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -86,7 +86,7 @@ export function DeviceListPanel({ active }: { active: boolean }) {
 
   return (
     <div className="device-modal">
-      <p className="device-modal__intro">
+      <p className="device-modal__intro" id={introId}>
         فهرست تمام دستگاه‌هایی که با این حساب وارد شده‌اند. می‌توانید دسترسی دستگاه‌های دیگر را لغو کنید.
       </p>
 
@@ -173,9 +173,10 @@ export function DeviceListPanel({ active }: { active: boolean }) {
 }
 
 export function DeviceListModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const introId = useId();
   return (
     <Sheet open={open} onClose={onClose} title="دستگاه‌های متصل" size="compact">
-      <DeviceListPanel active={open} />
+      <DeviceListPanel active={open} introId={introId} />
     </Sheet>
   );
 }

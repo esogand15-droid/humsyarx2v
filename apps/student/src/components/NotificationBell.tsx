@@ -46,6 +46,11 @@ export function NotificationBell() {
   }, [reloadInbox]);
 
   useEffect(() => {
+    if (!pop.mounted) return;
+    popRef.current?.focus({ preventScroll: true });
+  }, [pop.mounted]);
+
+  useEffect(() => {
     if (open) void load();
   }, [open, load]);
 
@@ -75,6 +80,7 @@ export function NotificationBell() {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      e.stopPropagation();
       setOpen(false);
       btnRef.current?.focus();
     };
@@ -140,7 +146,14 @@ export function NotificationBell() {
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
-          <div ref={popRef} className="notif-pop mo-popover" data-state={pop.state} role="dialog" aria-label="آخرین اعلان‌ها">
+          <div
+            ref={popRef}
+            className="notif-pop mo-popover"
+            data-state={pop.state}
+            role="dialog"
+            aria-label="آخرین اعلان‌ها"
+            tabIndex={-1}
+          >
             <div className="notif-pop__head">
               <div className="notif-pop__head-lead">
                 <span className="notif-pop__title">اعلان‌ها</span>

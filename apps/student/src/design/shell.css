@@ -14,6 +14,19 @@
   to   { opacity: 1;   transform: none; }
 }
 
+/* ── Immersive shell landmarks keep full-bleed layout without chrome padding ─ */
+.stage-content--immersive {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 768px) {
+  .app-shell--bare .stage-content {
+    max-width: none;
+    padding: 0;
+  }
+}
+
 /* ── Install card: compact, inline on home only, opaque, one-time (G1) ─ */
 .install-card {
   display: grid;
@@ -139,6 +152,11 @@
 
 .sidebar__link {
   min-height: var(--hym-control-h-md);
+}
+
+/* The chevron glyph is authored LTR; mirror it for RTL collapse affordance. */
+.sidebar__collapse-toggle svg {
+  transform: scaleX(-1);
 }
 
 /* Active sidebar item uses its own route's DS v2 section accent */

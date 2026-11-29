@@ -135,6 +135,32 @@ export function DsInput({ label, hint, error, ltr, id, className, ...rest }: DsI
   );
 }
 
+export interface DsNoticeProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
+  tone?: 'info' | 'success' | 'warning' | 'danger';
+  title?: ReactNode;
+  icon?: ReactNode;
+  action?: ReactNode;
+  /** Assertive for errors; polite for informational feedback. */
+  assertive?: boolean;
+}
+export function DsNotice({ tone = 'info', title, icon, action, assertive = false, className, children, ...rest }: DsNoticeProps) {
+  return (
+    <div
+      className={cx('ds-notice', tone !== 'info' && `ds-notice--${tone}`, className)}
+      role={assertive ? 'alert' : 'status'}
+      aria-live={assertive ? 'assertive' : 'polite'}
+      {...rest}
+    >
+      {icon && <div className="ds-notice__icon" aria-hidden="true">{icon}</div>}
+      <div className="ds-notice__body">
+        {title && <p className="ds-notice__title">{title}</p>}
+        {children && <div className="ds-notice__text">{children}</div>}
+      </div>
+      {action && <div className="ds-notice__action">{action}</div>}
+    </div>
+  );
+}
+
 export interface DsEmptyProps { icon?: ReactNode; title: ReactNode; body?: ReactNode; action?: ReactNode }
 export function DsEmpty({ icon, title, body, action }: DsEmptyProps) {
   return (

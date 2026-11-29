@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { IconButton } from './IconButton';
-import { prefersReducedMotion, usePresence } from '../lib/motion';
+import { prefersReducedMotion, usePresence, MOTION } from '../lib/motion';
 
 export interface SheetProps {
   open: boolean;
@@ -26,7 +26,7 @@ export function Sheet({
   backLabel = 'بازگشت',
   className,
 }: SheetProps) {
-  const { mounted, state } = usePresence(open, 260);
+  const { mounted, state } = usePresence(open, MOTION.sheetExit);
   const panelRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
@@ -41,6 +41,7 @@ export function Sheet({
   onCloseRef.current = onClose;
 
   const sheetToken = useId();
+  const titleId = useId();
   const [lastTitle, setLastTitle] = useState(title);
   if (open && title !== lastTitle) setLastTitle(title);
 
@@ -48,7 +49,32 @@ export function Sheet({
     if (!open) return;
     prevFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current();
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => !el.hasAttribute('aria-hidden'));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (!first || !last || !panel.contains(active)) {
+        panel.focus({ preventScroll: true });
+        e.preventDefault();
+      } else if (e.shiftKey && active === first) {
+        last.focus();
+        e.preventDefault();
+      } else if (!e.shiftKey && active === last) {
+        first.focus();
+        e.preventDefault();
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -168,14 +194,14 @@ export function Sheet({
       panel.style.transition = '';
       onCloseRef.current();
     } else {
-      panel.style.transition = 'transform 240ms var(--mo-ease-spring)';
+      panel.style.transition = 'transform 140ms var(--mo-ease-out)';
       panel.style.transform = 'translate3d(0, 0, 0)';
       window.setTimeout(() => {
         if (panelRef.current) {
           panelRef.current.style.transition = '';
           panelRef.current.style.transform = '';
         }
-      }, 250);
+      }, 140);
     }
   }, []);
 
@@ -190,7 +216,7 @@ export function Sheet({
         data-state={state}
         role="dialog"
         aria-modal="true"
-        aria-label={displayTitle}
+        aria-labelledby={titleId}
         tabIndex={-1}
       >
         <div
@@ -210,7 +236,7 @@ export function Sheet({
         >
           <div className="sheet__title-wrap">
             {onBack && <IconButton icon="i-chevron-r" label={backLabel} onClick={onBack} />}
-            <span className="h2">{displayTitle}</span>
+            <h2 className="h2" id={titleId}><bdi dir="auto">{displayTitle}</bdi></h2>
           </div>
           <IconButton icon="i-x" label="بستن" onClick={onClose} />
         </div>

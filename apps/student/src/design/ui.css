@@ -1130,11 +1130,11 @@ a:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:
 @media (min-width: 1024px) {
   .sidebar.is-collapsed,
   .sidebar.sidebar--collapsed {
-    width: var(--hym-rail-w) !important;
-    flex: 0 0 var(--hym-rail-w) !important;
-    margin: 12px 10px !important;
-    height: calc(100vh - 24px) !important;
-    border-radius: var(--hym-radius-xl, 16px) !important;
+    width: var(--hym-rail-w);
+    flex: 0 0 var(--hym-rail-w);
+    margin: 12px 10px;
+    height: calc(100vh - 24px);
+    border-radius: var(--hym-radius-xl, 16px);
     border: 1px solid var(--line) !important;
     background: var(--glass-bg) !important;
     backdrop-filter: var(--glass-blur) !important;
@@ -1357,7 +1357,7 @@ html[data-theme="light"] .desktop-header {
 }
 /* Desktop De-duplication Rule: Eliminate duplicate headers on desktop/tablet */
 @media (min-width: 768px) {
-  .stage-content .appbar {
+  .stage-content:not(.stage-content--immersive) .appbar {
     display: none !important;
   }
 }

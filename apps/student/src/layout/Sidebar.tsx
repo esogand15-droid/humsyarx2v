@@ -57,7 +57,7 @@ export function Sidebar() {
         )}
       </div>
 
-      <nav className="sidebar__nav">
+      <nav className="sidebar__nav" aria-label="بخش‌های اصلی">
         {SIDEBAR_ITEMS.map((item) => (
           <NavLink
             key={item.to}
@@ -67,7 +67,6 @@ export function Sidebar() {
             data-section={item.section}
             className={({ isActive }) => `sidebar__link ${isActive ? 'active' : ''}`}
             title={item.label}
-            aria-label={item.label}
           >
             <Icon name={item.icon} size={20} />
             <span className="sidebar__label">{item.label}</span>
@@ -81,6 +80,7 @@ export function Sidebar() {
           to="/me"
           end
           className="sidebar__user"
+          aria-label={`${user?.name || 'دانشجو'} · حساب کاربری`}
           title={collapsed ? `${user?.name || 'دانشجو'} · حساب کاربری` : undefined}
         >
           <div className="sidebar__avatar">{initial}</div>

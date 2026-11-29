@@ -285,6 +285,59 @@ textarea.ds-input { padding-block: var(--hym-space-3); resize: vertical; }
 .ds-badge--count  { min-width: 20px; min-height: 20px; padding-inline: 5px; justify-content: center; background: var(--hym-role-danger-solid); color: var(--hym-role-danger-on-solid); box-shadow: 0 0 0 2px var(--hym-surface-1); }
 .ds-badge svg { width: 12px; height: 12px; }
 
+/* ── Notice (inline status feedback) ─────────────────────────────────────
+   Additive DS-v2 primitive for the recurring .notice / state-banner pattern.
+   Uses the role contract; no raw values, no !important, logical properties only.
+   Not a toast: this stays in flow and is announced via role="status"/"alert". */
+.ds-notice {
+  --ds-notice-fg: var(--hym-text-secondary);
+  --ds-notice-bg: var(--hym-surface-sunken);
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--hym-space-3);
+  padding-block: var(--hym-space-3);
+  padding-inline: var(--hym-space-4);
+  border: 1px solid var(--hym-hairline);
+  border-radius: var(--hym-radius-card);
+  background: var(--ds-notice-bg);
+  color: var(--ds-notice-fg);
+  font-size: var(--hym-fs-small);
+  line-height: var(--hym-lh-ui);
+  text-align: start;
+}
+.ds-notice__icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-block-start: 2px;
+  border-radius: var(--hym-radius-sm);
+  background: var(--hym-surface-1);
+  color: inherit;
+}
+.ds-notice__icon svg { width: 16px; height: 16px; }
+.ds-notice__body { flex: 1 1 auto; min-width: 0; }
+.ds-notice__title { margin: 0; font-size: var(--hym-fs-body); font-weight: var(--hym-fw-bold); line-height: var(--hym-lh-tight); }
+.ds-notice__text { margin: 0; }
+.ds-notice__title + .ds-notice__text { margin-block-start: var(--hym-space-1); }
+.ds-notice__action { flex: 0 0 auto; margin-inline-start: var(--hym-space-2); }
+
+.ds-notice--info    { --ds-notice-fg: var(--hym-accent-text);    --ds-notice-bg: var(--hym-accent-subtle); }
+.ds-notice--success { --ds-notice-fg: var(--hym-role-grades-text); --ds-notice-bg: var(--hym-role-grades-subtle); }
+.ds-notice--warning { --ds-notice-fg: var(--hym-role-schedule-text); --ds-notice-bg: var(--hym-role-schedule-subtle); }
+.ds-notice--danger  { --ds-notice-fg: var(--hym-role-danger-text); --ds-notice-bg: var(--hym-role-danger-subtle); }
+.ds-notice--info,
+.ds-notice--success,
+.ds-notice--warning,
+.ds-notice--danger { border-color: var(--hym-accent-border); }
+
+@media (pointer: coarse), (max-width: 767px) {
+  .ds-notice { flex-wrap: wrap; }
+  .ds-notice__action { margin-inline-start: 0; }
+}
+
 /* ── Empty state ────────────────────────────────────────────────────── */
 .ds-empty {
   display: flex; flex-direction: column; align-items: center; gap: var(--hym-space-2);

@@ -9,8 +9,10 @@ import { useEffect, useState } from 'react';
 export const MOTION = {
   /** پاپاور و منوهای کوچک */
   popover: 200,
-  /** شیت پایینی (منحنی شبهفنری در CSS) */
-  sheet: 260,
+  /** شیت پایینی — ورود ۲۲۰ms طبق motion.css */
+  sheet: 220,
+  /** خروج سریعتر شیت — ۱۴۰ms طبق motion.css */
+  sheetExit: 140,
 } as const;
 
 export function prefersReducedMotion(): boolean {

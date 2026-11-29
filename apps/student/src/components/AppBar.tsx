@@ -38,8 +38,8 @@ export function AppBar({ title, sub, back = false, actions, onBack }: AppBarProp
         />
       )}
       <div className="grow">
-        <h1 className="appbar__title">{title}</h1>
-        {sub && <div className="appbar__sub">{sub}</div>}
+        <h1 className="appbar__title"><bdi dir="auto">{title}</bdi></h1>
+        {sub && <div className="appbar__sub"><bdi dir="auto">{sub}</bdi></div>}
       </div>
       {actions}
     </header>

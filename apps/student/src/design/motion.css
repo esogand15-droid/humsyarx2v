@@ -1,21 +1,23 @@
 /* ═══════════════════════════════════════════════════════════
    Motion system: one set of durations/easings for the whole app.
-   Only transform and opacity animate. Every overlay has an enter AND
-   an exit (data-state="open" | "closing", driven by lib/motion.ts).
-   Loaded after glass.css so it wins over the older sheet rules.
+   Transform + opacity only for entrances/exits; colour/border/fill
+   may cross-fade where required for a state change. Every overlay has
+   an enter AND an exit (data-state="open" | "closing", driven by lib/motion.ts).
+   Loaded last (see main.tsx) so it wins over the older sheets.
+   Timings follow DESIGN_DIRECTION.md: 120–220ms, exits ~65% of entries.
    ═══════════════════════════════════════════════════════════ */
 
 :root {
   --mo-fast: 120ms;
   --mo-popover: 200ms;
-  --mo-sheet: 260ms;
+  --mo-sheet: 220ms;
   --mo-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* Spring-like curve with a little overshoot, close to stiffness ~380 / damping ~30. */
-  --mo-ease-spring: cubic-bezier(0.32, 1.18, 0.42, 1);
+  /* Calm deceleration — no overshoot/bounce in clinical UI. */
+  --mo-ease-spring: cubic-bezier(0.2, 0.8, 0.2, 1);
   --mo-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --mo-press-scale: 0.97;
   /* خروج ۶۵٪ ورود — پاسخ سریعتر از ورود احساس میشود (MD motion). */
-  --mo-exit: 130ms;
+  --mo-exit: 140ms;
   /* فاصلهٔ ورود ردیفها — ۳۰ms، نه ۲۲ms؛ هم ریتم واضحتر، هم ارزانتر. */
   --mo-stagger-step: 30ms;
 }
@@ -33,7 +35,7 @@
   animation: mo-fade-in var(--mo-sheet) var(--mo-ease-out) both;
 }
 .sheet-scrim[data-state="closing"] {
-  animation: mo-fade-out 200ms var(--mo-ease-in) both;
+  animation: mo-fade-out var(--mo-exit) var(--mo-ease-in) both;
   pointer-events: none;
 }
 
@@ -52,11 +54,13 @@
   border-radius: 22px 22px 0 0;
   overflow: hidden;
   outline: none;
-  will-change: transform;
-  animation: mo-sheet-in var(--mo-sheet) var(--mo-ease-spring) both;
+  animation: mo-sheet-in var(--mo-sheet) var(--mo-ease-out) both;
 }
+/* Hint only while the sheet is actually moving; the animation itself
+   is transform-only, so no layer is held after it settles. */
+.sheet[data-state="open"]:not([style*="transform: none"]) { will-change: transform; }
 .sheet[data-state="closing"] {
-  animation: mo-sheet-out 200ms var(--mo-ease-in) both;
+  animation: mo-sheet-out var(--mo-exit) var(--mo-ease-in) both;
   pointer-events: none;
 }
 /* About half the screen; longer lists scroll inside the sheet. */
@@ -97,7 +101,7 @@
   padding-inline: 16px;
 }
 .mo-sheet-swap {
-  animation: mo-swap-in 190ms var(--mo-ease-out) both;
+  animation: mo-swap-in var(--mo-fast) var(--mo-ease-out) both;
 }
 
 @media (min-width: 900px) {
@@ -116,7 +120,7 @@
 }
 @keyframes mo-sheet-out {
   from { transform: translate3d(0, var(--sheet-drag-y, 0px), 0); opacity: 1; }
-  to { transform: translate3d(0, 100%, 0); opacity: 0.6; }
+  to { transform: translate3d(0, 100%, 0); opacity: 1; }
 }
 @keyframes mo-swap-in {
   from { opacity: 0; transform: translate3d(0, 6px, 0); }
@@ -128,23 +132,23 @@
   animation: mo-toast-in 180ms var(--mo-ease-out) both;
 }
 .mo-toast[data-state="closing"] {
-  animation: mo-toast-out 160ms var(--mo-ease-in) both;
+  animation: mo-toast-out var(--mo-exit) var(--mo-ease-in) both;
   pointer-events: none;
 }
 @keyframes mo-toast-in {
-  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.97); }
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
   to { opacity: 1; transform: none; }
 }
 @keyframes mo-toast-out {
   from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.97); }
+  to { opacity: 0; transform: translate3d(0, 8px, 0); }
 }
 
 .mo-banner {
-  animation: mo-banner-in 200ms var(--mo-ease-out) both;
+  animation: mo-banner-in var(--mo-popover) var(--mo-ease-out) both;
 }
 .mo-banner[data-state="closing"] {
-  animation: mo-banner-out 160ms var(--mo-ease-in) both;
+  animation: mo-banner-out var(--mo-exit) var(--mo-ease-in) both;
   pointer-events: none;
 }
 @keyframes mo-banner-in {
@@ -160,10 +164,9 @@
 .mo-popover {
   transform-origin: var(--mo-origin, top center);
   animation: mo-pop-in var(--mo-popover) var(--mo-ease-out) both;
-  will-change: transform, opacity;
 }
 .mo-popover[data-state="closing"] {
-  animation: mo-pop-out 150ms var(--mo-ease-in) both;
+  animation: mo-pop-out 140ms var(--mo-ease-in) both;
   pointer-events: none;
 }
 @keyframes mo-pop-in {
@@ -193,7 +196,8 @@
 }
 
 /* ── Press feedback ───────────────────────────────────────── */
-/* Buttons, rows and tappable cards shrink a little and settle back. */
+/* Buttons, rows and tappable cards settle back on press. Only transform
+   and intrinsic state colours are touched; no layout properties. */
 .btn,
 .ds-btn,
 .ds-row,
@@ -215,7 +219,7 @@
   transform: scale(var(--mo-press-scale));
 }
 
-/* Theme switch fades primary surfaces cleanly without wildcard recalc or !important. */
+/* Theme switch fades primary surfaces cleanly without a wildcard recalc. */
 html.theme-transition,
 html.theme-transition body,
 html.theme-transition .app-shell,
@@ -238,10 +242,17 @@ html.theme-transition .aic-composer__box {
 /* Removes the 300ms tap delay on every control. */
 a, button, [role="button"], input, label, select, textarea { touch-action: manipulation; }
 
+@keyframes mo-noop { from { opacity: 1; } to { opacity: 1; } }
+@keyframes mo-sheet-exit-instant {
+  from { transform: translate3d(0, var(--sheet-drag-y, 0px), 0); opacity: 1; }
+  to { transform: translate3d(0, 100%, 0); opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  /* پوشش سراسری: تمام انیمیشنها (از جمله حلقههای تزئینی pulse-radar/mring/
-     skeleton-sweep) متوقف شوند. Brisbaneها حالت نهایی خود را میگیرند تا
-     محتوا مخفی نماند. */
+  /* One shared safety net for both apps: durations collapse, loops stop,
+     scroll jumps are instant, and elements land in their final state.
+     The `open` sheet uses the final-state keyframe (no translate start);
+     closing overlays use a no-op so their `both` fill can never hide content. */
   *, *::before, *::after {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
@@ -250,20 +261,20 @@ a, button, [role="button"], input, label, select, textarea { touch-action: manip
     scroll-behavior: auto !important;
   }
   html .sheet,
-  html .sheet[data-state="closing"],
-  html .sheet-scrim,
-  html .sheet-scrim[data-state="closing"],
   html .mo-sheet-swap,
   html .mo-toast,
-  html .mo-toast[data-state="closing"],
   html .mo-banner,
-  html .mo-banner[data-state="closing"],
   html .mo-popover,
-  html .mo-popover[data-state="closing"],
   html .mo-stagger > * {
+    animation-name: mo-noop;
     animation-duration: 1ms;
     animation-delay: 0ms;
   }
+  html .sheet[data-state="closing"] { animation-name: mo-sheet-exit-instant; }
+  html .sheet-scrim[data-state="closing"],
+  html .mo-toast[data-state="closing"],
+  html .mo-banner[data-state="closing"],
+  html .mo-popover[data-state="closing"] { animation-name: mo-noop; }
   .btn:active, .ds-btn:active, .ds-row:active, .iconbtn:active,
   .ds-iconbtn:active, .chip:active, .notif-pop__item:active { transform: none; }
 }
