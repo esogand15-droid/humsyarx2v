@@ -66,22 +66,22 @@ export function PaymentVerifyScreen() {
         {!loading && result?.ok && (
           <DsCard className="acct-card-stack">
             <div className="acct-sec-head">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div className="acct-result-head">
                 <span className="ds-badge ds-badge--success">
                   <Icon name="i-check" size={14} />
                   پرداخت موفق
                 </span>
-                <h2 className="ds-card__title" style={{ margin: 0 }}>
+                <h2 className="acct-result-head__title">
                   {result.already ? 'اشتراک شما از پیش فعال شده است' : 'اشتراک با موفقیت فعال شد'}
                 </h2>
               </div>
             </div>
-            <p className="ds-card__sub" style={{ margin: 0 }}>
-              {result.ref_id && <>کد پیگیری: <strong dir="ltr">{result.ref_id}</strong> · </>}
+            <p className="acct-result-meta">
+              {result.ref_id && <>کد پیگیری: <strong dir="ltr" className="acct-code-ltr">{result.ref_id}</strong> · </>}
               {result.days ? <>مدت افزوده‌شده: <strong>{faNum(result.days)} روز</strong> · </> : null}
               {result.end_date ? <>اعتبار تا: <strong>{faDate(result.end_date)}</strong></> : null}
             </p>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+            <div className="acct-state-actions">
               <DsButton variant="primary" onClick={() => navigate('/subscription')}>
                 مشاهدهٔ وضعیت اشتراک
               </DsButton>
@@ -100,11 +100,11 @@ export function PaymentVerifyScreen() {
                 <span>{err}</span>
               </div>
             </div>
-            <p className="small muted" style={{ margin: 0 }}>
+            <p className="acct-helper">
               در صورتی که مبلغ از حساب شما کسر شده، تا ۷۲ ساعت به صورت خودکار برمی‌گردد یا از بخش پشتیبانی
               پیگیری می‌شود.
             </p>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div className="acct-state-actions">
               {authority && (zpStatus === '' || zpStatus === 'OK') && (
                 <DsButton variant="primary" onClick={() => void verify()}>
                   بررسی مجدد تراکنش

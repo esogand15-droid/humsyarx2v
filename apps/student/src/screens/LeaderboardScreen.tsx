@@ -5,6 +5,7 @@ import { DsBadge, DsButton, DsCard, DsChip, DsEmpty } from '../design/components
 import { Icon } from '../icons';
 import { errorText } from '../lib/api';
 import { faNum } from '../lib/fa';
+import { rankPresentation } from '../lib/prestige';
 import { profileApi, type FeedItem, type LeaderboardPayload } from '../lib/profile';
 
 const RANGES = [
@@ -151,7 +152,10 @@ export function LeaderboardScreen({ embedded = false }: { embedded?: boolean } =
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <div>
                 <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>
-                  رتبه شما: #{faNum(me.rank)} {me.icon || ''}
+                  رتبه شما: #{faNum(me.rank)}
+                  {me.icon ? (
+                    <Icon name={rankPresentation(me.icon).icon} size={16} />
+                  ) : null}
                 </div>
                 <div style={{ fontSize: '0.84rem', color: 'var(--ink-2)', marginTop: 4 }}>
                   {me.name || 'شما'} {me.roman ? `(${me.roman})` : ''}
@@ -217,7 +221,7 @@ export function LeaderboardScreen({ embedded = false }: { embedded?: boolean } =
                     </DsBadge>
                     <div>
                       <div style={{ fontWeight: row.is_me ? 800 : 600 }}>
-                        {row.icon ? `${row.icon} ` : ''}
+                        {row.icon ? <Icon name={rankPresentation(row.icon).icon} size={16} /> : null}
                         {row.name}
                         {row.is_me ? ' (شما)' : ''}
                       </div>

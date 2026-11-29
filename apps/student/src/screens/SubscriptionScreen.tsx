@@ -580,7 +580,7 @@ export function SubscriptionScreen() {
                     )}
 
                     {!status.active && status.trial?.eligible && (
-                      <div className="acct-notice acct-notice--warn" style={{ alignItems: 'center' }}>
+                      <div className="acct-notice acct-notice--warn acct-notice--center" role="status">
                         <span>
                           دورهٔ آزمایشی {faNum(status.trial.days || 3)} روزهٔ رایگان برای تست کامل همهٔ
                           امکانات فعال است!
@@ -683,7 +683,7 @@ export function SubscriptionScreen() {
                   <aside className="acct-col-side">
                     {/* خرید برای خودم یا هدیه به دوست */}
                     <DsCard className="acct-card-stack">
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <div className="acct-inline-wrap">
                         <DsChip selected={!isGift} onClick={() => setIsGift(false)}>
                           خرید برای خودم
                         </DsChip>
@@ -699,12 +699,9 @@ export function SubscriptionScreen() {
                       </div>
 
                       {isGift && (
-                        <div className="core-stack" style={{ marginTop: 6 }}>
+                        <div className="core-stack acct-gift-stack">
                           {giftRecipient ? (
-                            <div
-                              className="acct-notice acct-notice--warn"
-                              style={{ alignItems: 'center', justifyContent: 'space-between' }}
-                            >
+                            <div className="acct-notice acct-notice--warn acct-notice--center">
                               <span>
                                 گیرنده: <strong>{giftRecipient.name}</strong>{' '}
                                 {giftRecipient.username ? `(@${giftRecipient.username})` : ''}
@@ -728,16 +725,7 @@ export function SubscriptionScreen() {
                                     <button
                                       key={u.user_id}
                                       type="button"
-                                      className="ds-list__row"
-                                      style={{
-                                        width: '100%',
-                                        textAlign: 'start',
-                                        padding: '8px 10px',
-                                        background: 'transparent',
-                                        border: 'none',
-                                        color: 'inherit',
-                                        cursor: 'pointer',
-                                      }}
+                                      className="acct-recipient-row"
                                       onClick={() => {
                                         setGiftRecipient(u);
                                         setGiftCandidates([]);
@@ -831,13 +819,13 @@ export function SubscriptionScreen() {
                                   کپی شماره
                                 </DsButton>
                               </div>
-                              <strong dir="ltr" style={{ fontSize: 16, letterSpacing: 1 }}>
+                              <strong dir="ltr" className="acct-code-ltr">
                                 {cardNumber}
                               </strong>
                               {cardOwner && <span className="small muted">به نام: {cardOwner}</span>}
                             </DsCard>
                           ) : (
-                            <p className="small muted" style={{ margin: 0 }}>
+                            <p className="acct-helper">
                               مبلغ را به شماره کارت اعلام‌شده واریز کرده و تصویر رسید را بارگذاری کنید.
                             </p>
                           )}
@@ -862,17 +850,11 @@ export function SubscriptionScreen() {
                             <img
                               src={receiptPreview}
                               alt="پیش‌نمایش رسید"
-                              style={{
-                                width: '100%',
-                                maxHeight: 180,
-                                objectFit: 'contain',
-                                borderRadius: 10,
-                                border: '1px solid var(--line)',
-                              }}
+                              className="acct-receipt-preview"
                             />
                           )}
 
-                          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+                          <label className="acct-rules-check">
                             <input
                               type="checkbox"
                               checked={rulesAccepted}
@@ -903,7 +885,7 @@ export function SubscriptionScreen() {
 
                       {plan && (
                         <div className="acct-pay-summary">
-                          <span>
+                          <span className="acct-pay-summary__label">
                             {plan.name}
                             {isGift && giftRecipient ? ` (هدیه به ${giftRecipient.name})` : ''}
                           </span>
@@ -918,7 +900,7 @@ export function SubscriptionScreen() {
                         size="lg"
                         block
                         loading={paying}
-                        disabled={!plan || (effectiveMethod !== 'free' && Boolean(status.has_pending_payment))}
+                        disabled={!plan || (effectiveMethod !== 'free' && Boolean(status?.has_pending_payment))}
                         onClick={() => void submitCheckout()}
                       >
                         {effectiveMethod === 'free'
@@ -942,8 +924,8 @@ export function SubscriptionScreen() {
                   <DsCard className="acct-card-stack">
                     <div className="acct-sec-head">
                       <div>
-                        <p className="small muted" style={{ margin: 0 }}>اعتبار فعلی کیف پول</p>
-                        <h2 className="h2" style={{ margin: '4px 0 0' }}>
+                        <p className="acct-helper">اعتبار فعلی کیف پول</p>
+                        <h2 className="acct-record-balance">
                           {faNum(wallet?.balance ?? 0)} تومان
                         </h2>
                       </div>
@@ -952,26 +934,18 @@ export function SubscriptionScreen() {
                   </DsCard>
 
                   <DsCard className="acct-card-stack">
-                    <h3 className="h3" style={{ margin: 0 }}>تراکنش‌های اخیر</h3>
+                    <h3 className="acct-section-title">تراکنش‌های اخیر</h3>
                     {!wallet?.transactions?.length ? (
-                      <p className="small muted" style={{ margin: 0 }}>هنوز تراکنشی ثبت نشده است.</p>
+                      <p className="acct-helper">هنوز تراکنشی ثبت نشده است.</p>
                     ) : (
                       <div className="ds-list">
                         {wallet.transactions.map((t) => (
-                          <div
-                            key={t.id}
-                            className="ds-list__row"
-                            style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 4px', gap: 10 }}
-                          >
-                            <div>
-                              <div className="small" style={{ fontWeight: 600 }}>{t.label || 'تراکنش کیف پول'}</div>
-                              {t.at && <div className="tiny muted">{faDate(t.at)}</div>}
+                          <div key={t.id} className="acct-record">
+                            <div className="acct-record__body">
+                              <div className="acct-record__title">{t.label || 'تراکنش کیف پول'}</div>
+                              {t.at && <div className="acct-record__meta">{faDate(t.at)}</div>}
                             </div>
-                            <strong
-                              style={{
-                                color: t.direction === 'credit' ? 'var(--hym-role-grades-text)' : 'var(--hym-role-danger-text)',
-                              }}
-                            >
+                            <strong className={`acct-record__amount ${t.direction === 'credit' ? 'acct-record__amount--credit' : 'acct-record__amount--debit'}`}>
                               {t.direction === 'credit' ? '+' : '−'}
                               {faNum(t.amount)} تومان
                             </strong>
@@ -984,8 +958,8 @@ export function SubscriptionScreen() {
 
                 <aside className="acct-col-side">
                   <DsCard className="acct-card-stack">
-                    <h3 className="h3" style={{ margin: 0 }}>افزایش موجودی</h3>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <h3 className="acct-section-title">افزایش موجودی</h3>
+                    <div className="acct-inline-wrap">
                       {['50000', '100000', '250000', '500000'].map((preset) => (
                         <DsChip
                           key={preset}
@@ -1018,8 +992,8 @@ export function SubscriptionScreen() {
                     {topupMethod === 'card' && (
                       <div className="core-stack">
                         {cardNumber && (
-                          <p className="small muted" style={{ margin: 0 }}>
-                            کارت مقصد: <strong dir="ltr">{cardNumber}</strong> {cardOwner ? `(${cardOwner})` : ''}
+                          <p className="acct-helper">
+                            کارت مقصد: <strong dir="ltr" className="acct-code-ltr">{cardNumber}</strong> {cardOwner ? `(${cardOwner})` : ''}
                           </p>
                         )}
                         <input
@@ -1042,8 +1016,8 @@ export function SubscriptionScreen() {
               <div className="acct-stack">
                 {family?.role === 'member' ? (
                   <DsCard className="acct-card-stack">
-                    <h2 className="h3" style={{ margin: 0 }}>عضویت در گروه خانواده فعال است</h2>
-                    <p className="small muted" style={{ margin: 0 }}>
+                    <h2 className="acct-section-title">عضویت در گروه خانواده فعال است</h2>
+                    <p className="acct-helper">
                       مالک گروه: <strong>{family.owner_name || 'سرپرست گروه'}</strong>
                       {family.plan_name ? ` · پلن: ${family.plan_name}` : ''}
                       {family.end_date ? ` · اعتبار تا ${faDate(family.end_date)}` : ''}
@@ -1054,9 +1028,9 @@ export function SubscriptionScreen() {
                     {(family?.seats_total || 0) > 1 && (
                       <DsCard className="acct-card-stack">
                         <div className="acct-sec-head">
-                          <div>
-                            <h2 className="h3" style={{ margin: 0 }}>مدیریت گروه خانواده</h2>
-                            <p className="small muted" style={{ margin: '4px 0 0' }}>
+                          <div className="acct-heading-group">
+                            <h2 className="acct-section-title">مدیریت گروه خانواده</h2>
+                            <p className="acct-helper">
                               ظرفیت استفاده‌شده: {faNum(family?.seats_used || 1)} از {faNum(family?.seats_total || 1)} نفر
                             </p>
                           </div>
@@ -1072,9 +1046,9 @@ export function SubscriptionScreen() {
                         </div>
 
                         {generatedCode && (
-                          <div className="acct-notice acct-notice--warn" style={{ alignItems: 'center' }}>
+                          <div className="acct-notice acct-notice--warn acct-notice--center" role="status">
                             <span>
-                              کد دعوت جدید: <strong dir="ltr">{generatedCode}</strong>
+                              کد دعوت جدید: <strong dir="ltr" className="acct-code-ltr">{generatedCode}</strong>
                             </span>
                             <DsButton
                               size="sm"
@@ -1091,14 +1065,10 @@ export function SubscriptionScreen() {
 
                         <div className="ds-list">
                           {(family?.members || []).map((m) => (
-                            <div
-                              key={m.user_id}
-                              className="ds-list__row"
-                              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 4px' }}
-                            >
-                              <div>
-                                <div className="small" style={{ fontWeight: 600 }}>{m.name || `کاربر #${m.user_id}`}</div>
-                                {m.end_date && <div className="tiny muted">تا {faDate(m.end_date)}</div>}
+                            <div key={m.user_id} className="acct-record">
+                              <div className="acct-record__body">
+                                <div className="acct-record__title">{m.name || `کاربر #${m.user_id}`}</div>
+                                {m.end_date && <div className="acct-record__meta">تا {faDate(m.end_date)}</div>}
                               </div>
                               <DsButton variant="danger" size="sm" onClick={() => void removeFamilyMember(m.user_id)}>
                                 حذف
@@ -1110,19 +1080,18 @@ export function SubscriptionScreen() {
                     )}
 
                     <DsCard className="acct-card-stack">
-                      <h2 className="h3" style={{ margin: 0 }}>کد دعوت خانواده دارید؟</h2>
-                      <p className="small muted" style={{ margin: 0 }}>
+                      <h2 className="acct-section-title">کد دعوت خانواده دارید؟</h2>
+                      <p className="acct-helper">
                         اگر هم‌کلاسی شما پلن گروهی/خانوادگی خریده، کد دعوت یک‌بارمصرف را اینجا ثبت کنید.
                       </p>
-                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <div className="acct-inline-wrap">
                         <input
                           type="text"
-                          className="ds-input"
+                          className="ds-input acct-invite-input"
                           dir="ltr"
                           value={familyInviteCode}
                           onChange={(e) => setFamilyInviteCode(e.target.value.toUpperCase())}
                           placeholder="مثلاً FAM-123456"
-                          style={{ flex: 1, minWidth: 180 }}
                         />
                         <DsButton
                           variant="primary"
@@ -1143,22 +1112,18 @@ export function SubscriptionScreen() {
             {tab === 'history' && (
               <div className="acct-stack">
                 <DsCard className="acct-card-stack">
-                  <h2 className="h3" style={{ margin: 0 }}>سوابق پرداخت‌ها و رسیدها</h2>
+                  <h2 className="acct-section-title">سوابق پرداخت‌ها و رسیدها</h2>
                   {!status.payments?.length ? (
-                    <p className="small muted" style={{ margin: 0 }}>تاکنون پرداختی ثبت نشده است.</p>
+                    <p className="acct-helper">تاکنون پرداختی ثبت نشده است.</p>
                   ) : (
                     <div className="ds-list">
                       {status.payments.map((pm) => {
                         const st = PAYMENT_STATUS_FA[pm.status] || { label: pm.status, tone: 'neutral' as const };
                         return (
-                          <div
-                            key={pm.id}
-                            className="ds-list__row"
-                            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 4px', gap: 10 }}
-                          >
-                            <div>
-                              <div className="small" style={{ fontWeight: 600 }}>{pm.plan_name || 'اشتراک'}</div>
-                              <div className="tiny muted">
+                          <div key={pm.id} className="acct-record">
+                            <div className="acct-record__body">
+                              <div className="acct-record__title">{pm.plan_name || 'اشتراک'}</div>
+                              <div className="acct-record__meta">
                                 {faNum(pm.final_price)} تومان
                                 {pm.submitted_at ? ` · ${faDate(pm.submitted_at)}` : ''}
                                 {pm.zarinpal_ref_id ? ` · رهگیری: ${pm.zarinpal_ref_id}` : ''}
@@ -1174,22 +1139,22 @@ export function SubscriptionScreen() {
 
                 {gifts && (gifts.as_payer.length > 0 || gifts.as_recipient.length > 0) && (
                   <DsCard className="acct-card-stack">
-                    <h2 className="h3" style={{ margin: 0 }}>هدیه‌های ارسالی و دریافتی</h2>
+                    <h2 className="acct-section-title">هدیه‌های ارسالی و دریافتی</h2>
                     <div className="ds-list">
                       {gifts.as_recipient.map((g) => (
-                        <div key={g.id} className="ds-list__row" style={{ padding: '10px 4px' }}>
-                          <div className="small" style={{ fontWeight: 600 }}>
+                        <div key={g.id} className="acct-record__standalone">
+                          <div className="acct-record__title">
                             هدیهٔ دریافتی: {g.plan_name}
                           </div>
-                          {g.message && <div className="tiny muted">پیام: {g.message}</div>}
+                          {g.message && <div className="acct-record__meta">پیام: {g.message}</div>}
                         </div>
                       ))}
                       {gifts.as_payer.map((g) => (
-                        <div key={g.id} className="ds-list__row" style={{ padding: '10px 4px' }}>
-                          <div className="small" style={{ fontWeight: 600 }}>
+                        <div key={g.id} className="acct-record__standalone">
+                          <div className="acct-record__title">
                             هدیهٔ ارسالی: {g.plan_name} ({faNum(g.final_price)} تومان)
                           </div>
-                          {g.message && <div className="tiny muted">پیام: {g.message}</div>}
+                          {g.message && <div className="acct-record__meta">پیام: {g.message}</div>}
                         </div>
                       ))}
                     </div>

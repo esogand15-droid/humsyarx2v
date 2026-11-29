@@ -8,6 +8,7 @@ import { DsBadge, DsButton, DsCard, DsEmpty } from '../../design/components';
 import { Icon } from '../../icons';
 import type { IconName } from '../../icons';
 import { faNum } from '../../lib/fa';
+import { prefersReducedMotion } from '../../lib/motion';
 import { ink, type NoteItem } from '../../lib/ink';
 import { readerPath } from '../../lib/reader';
 import { peek, put } from '../../lib/swr';
@@ -153,7 +154,10 @@ export function NotesScreen() {
                 pageSize={PAGE_SIZE}
                 onPageChange={(p) => {
                   setCurrentPage(p);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.scrollTo({
+                    top: 0,
+                    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                  });
                 }}
               />
             )}

@@ -38,7 +38,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--hym-space-2);
+  gap: var(--hym-space-3);
   flex-wrap: wrap;
 }
 
@@ -48,12 +48,129 @@
   font-weight: var(--hym-fw-heavy);
   line-height: var(--hym-lh-tight);
   color: var(--hym-text-primary);
+  text-wrap: balance;
 }
 
 .acct-sec-head__sub {
   font-size: var(--hym-fs-small);
   color: var(--hym-text-muted);
   font-variant-numeric: tabular-nums;
+  line-height: var(--hym-lh-ui);
+}
+
+/* A title plus its supporting copy reads as one block, not two competing rows. */
+.acct-heading-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hym-space-1);
+  min-width: 0;
+}
+
+.acct-section-title {
+  margin: 0;
+  font-size: var(--hym-fs-h3);
+  font-weight: var(--hym-fw-heavy);
+  line-height: var(--hym-lh-tight);
+  color: var(--hym-text-primary);
+  text-wrap: balance;
+}
+
+.acct-record-balance {
+  margin: 0;
+  font-size: var(--hym-fs-h2);
+  font-weight: var(--hym-fw-heavy);
+  line-height: var(--hym-lh-tight);
+  color: var(--hym-accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.acct-invite-input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+/* Legacy icon-only account controls need the same visible ring as DS buttons. */
+.acct-page :where(button, a):focus-visible {
+  outline: none;
+  box-shadow: var(--hym-focus-ring-v2);
+}
+
+/* Shared classes for the subscription screen's state and composition refinements. */
+.acct-notice--center {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.acct-inline-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hym-space-2);
+}
+
+.acct-gift-stack {
+  margin-block-start: var(--hym-space-2);
+}
+
+.acct-recipient-row {
+  width: 100%;
+  min-height: var(--hym-control-h-md);
+  padding: var(--hym-space-2) var(--hym-space-3);
+  border: 0;
+  border-radius: var(--hym-radius-control);
+  background: transparent;
+  color: var(--hym-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.acct-recipient-row:hover {
+  background: var(--hym-bg-hover);
+}
+
+.acct-recipient-row:focus-visible {
+  outline: none;
+  box-shadow: var(--hym-focus-ring-v2);
+}
+
+.acct-helper {
+  margin: 0;
+  font-size: var(--hym-fs-small);
+  line-height: var(--hym-lh-body);
+  color: var(--hym-text-muted);
+}
+
+.acct-receipt-preview {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  border: 1px solid var(--hym-hairline);
+  border-radius: var(--hym-radius-md);
+  background: var(--hym-surface-sunken);
+}
+
+.acct-rules-check {
+  display: flex;
+  align-items: center;
+  gap: var(--hym-space-2);
+  min-height: var(--hym-control-h-md);
+  font-size: var(--hym-fs-small);
+  line-height: var(--hym-lh-ui);
+  color: var(--hym-text-secondary);
+}
+
+.acct-rules-check input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--hym-accent);
+}
+
+.acct-plan-card__name {
+  display: block;
+  min-width: 0;
 }
 
 /* هدف لمسی ۴۴px برای دکمه‌های سربرگ و اکشن‌ها */
@@ -268,6 +385,9 @@
   background: transparent;
   color: var(--hym-text-secondary);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--hym-duration-fast) var(--hym-ease-default),
+              color var(--hym-duration-fast) var(--hym-ease-default);
 }
 
 .acct-code-box__eye:hover {
@@ -412,10 +532,11 @@
 }
 
 .acct-gpa-hero__num {
-  font-size: 42px;
+  font-size: var(--hym-fs-display);
   font-weight: var(--hym-fw-heavy);
   line-height: 1.1;
   color: var(--hym-role-grades-text);
+  font-variant-numeric: tabular-nums;
 }
 
 .acct-gpa-hero__num--warn {
@@ -633,12 +754,23 @@
 }
 
 .acct-sub-status {
+  padding: var(--hym-space-4);
+  border: 1px solid var(--hym-hairline);
   border-inline-start: 4px solid var(--hym-hairline-strong);
+  background: var(--hym-surface-1);
 }
 
 .acct-sub-status.is-active {
   border-inline-start-color: var(--hym-role-money-solid);
+  background: var(--hym-role-money-subtle);
 }
+
+.acct-sub-status .ds-card__sub {
+  font-variant-numeric: tabular-nums;
+  line-height: var(--hym-lh-body);
+}
+
+
 
 .acct-plans-grid {
   display: grid;
@@ -683,15 +815,15 @@
 }
 
 .acct-plan-card:focus-visible {
-  outline: 2px solid var(--hym-accent);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--hym-focus-ring-v2);
 }
 
 .acct-plan-card__top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: var(--hym-space-3);
+  gap: var(--hym-space-4);
 }
 
 .acct-plan-card__lead {
@@ -725,27 +857,33 @@
 
 .acct-plan-card__title {
   display: block;
+  min-width: 0;
   font-size: var(--hym-fs-body);
   font-weight: var(--hym-fw-heavy);
+  line-height: var(--hym-lh-tight);
   color: var(--hym-text-primary);
+  text-wrap: pretty;
 }
 
 .acct-plan-card__days {
   display: block;
+  margin-block-start: var(--hym-space-1);
   font-size: var(--hym-fs-small);
   color: var(--hym-text-muted);
   font-variant-numeric: tabular-nums;
+  line-height: var(--hym-lh-ui);
 }
 
 .acct-plan-card__price {
   display: inline-flex;
   align-items: baseline;
-  gap: 4px;
+  gap: var(--hym-space-1);
   font-size: var(--hym-fs-h2);
   font-weight: var(--hym-fw-heavy);
   color: var(--hym-accent-text);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  line-height: var(--hym-lh-tight);
 }
 
 .acct-plan-card__unit {
@@ -853,17 +991,27 @@
 
 .acct-pay-summary {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: var(--hym-space-2);
+  gap: var(--hym-space-3);
   font-size: var(--hym-fs-small);
+  line-height: var(--hym-lh-ui);
   color: var(--hym-text-secondary);
 }
 
+.acct-pay-summary__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .acct-pay-summary__price {
+  font-size: var(--hym-fs-body);
   font-weight: var(--hym-fw-heavy);
-  color: var(--hym-text-primary);
+  color: var(--hym-accent-text);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .acct-pay-hint {
@@ -872,6 +1020,115 @@
   line-height: var(--hym-lh-ui);
   color: var(--hym-text-muted);
   text-align: center;
+  text-wrap: pretty;
+}
+
+/* Compact key/value rows shared by wallet, family and payment history. */
+.acct-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--hym-space-2);
+  padding-block: var(--hym-space-2);
+}
+
+@media (min-width: 768px) {
+  .acct-record {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--hym-space-3);
+  }
+}
+
+.acct-record__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hym-space-1);
+}
+
+.acct-record__standalone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hym-space-1);
+  padding-block: var(--hym-space-2);
+}
+
+.acct-record__title {
+  font-size: var(--hym-fs-small);
+  font-weight: var(--hym-fw-bold);
+  line-height: var(--hym-lh-tight);
+  color: var(--hym-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.acct-record__meta {
+  font-size: var(--hym-fs-caption);
+  line-height: var(--hym-lh-ui);
+  color: var(--hym-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.acct-record__amount {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--hym-space-1);
+  font-size: var(--hym-fs-small);
+  font-weight: var(--hym-fw-bold);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.acct-record__amount--credit {
+  color: var(--hym-role-grades-text);
+}
+
+.acct-record__amount--debit {
+  color: var(--hym-role-danger-text);
+}
+
+/* Split the note from the actions so error recovery is unmistakable. */
+.acct-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hym-space-2);
+  margin-block-start: var(--hym-space-2);
+}
+
+.acct-result-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--hym-space-2);
+}
+
+.acct-result-head__title {
+  margin: 0;
+  font-size: var(--hym-fs-h3);
+  font-weight: var(--hym-fw-heavy);
+  line-height: var(--hym-lh-tight);
+  color: var(--hym-text-primary);
+  text-wrap: balance;
+}
+
+.acct-result-meta {
+  margin: 0;
+  font-size: var(--hym-fs-small);
+  line-height: var(--hym-lh-body);
+  color: var(--hym-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.acct-result-meta strong {
+  color: var(--hym-text-primary);
+  font-weight: var(--hym-fw-bold);
+}
+
+.acct-code-ltr {
+  font-family: var(--hym-font-mono);
+  font-size: var(--hym-fs-small);
+  letter-spacing: 0.04em;
+  color: var(--hym-text-primary);
 }
 
 /* ── مرکز اعلان‌ها (NotificationsScreen) ───────────────────────────────── */
@@ -904,7 +1161,9 @@ button.acct-notif-card {
   -webkit-tap-highlight-color: transparent;
 }
 
-button.acct-notif-card:hover {
+button.acct-notif-card:hover,
+button.acct-ticket-item:hover {
+  border-color: var(--hym-hairline-strong);
   box-shadow: var(--hym-elev-2);
 }
 
@@ -1047,6 +1306,7 @@ button.acct-notif-card:hover {
 .acct-ticket-item.is-active {
   border-color: var(--hym-accent-border);
   background: var(--hym-accent-subtle);
+  box-shadow: inset 0 0 0 1px var(--hym-accent-border);
 }
 
 .acct-ticket-item__top {
@@ -1059,8 +1319,10 @@ button.acct-notif-card:hover {
 .acct-ticket-item__subject {
   font-size: var(--hym-fs-body);
   font-weight: var(--hym-fw-bold);
+  line-height: var(--hym-lh-tight);
   color: var(--hym-text-primary);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .acct-ticket-item__meta {
@@ -1073,6 +1335,25 @@ button.acct-notif-card:hover {
   font-variant-numeric: tabular-nums;
 }
 
+@media (max-width: 767px) {
+  .acct-reply-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .acct-reply-bar__input {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acct-plan-card,
+  .acct-ticket-item,
+  .acct-code-box__eye {
+    transition: none;
+  }
+}
+
 .acct-thread {
   display: flex;
   flex-direction: column;
@@ -1080,7 +1361,7 @@ button.acct-notif-card:hover {
 }
 
 .acct-msg {
-  max-width: 85%;
+  max-width: min(85%, 520px);
   display: flex;
   flex-direction: column;
   gap: var(--hym-space-1);
@@ -1154,6 +1435,76 @@ button.acct-notif-card:hover {
 
 /* Reserves the gender/intake badge slot until the first account fetch lands. */
 .acct-badge-skel{display:inline-block;width:64px;height:22px;border-radius:999px;vertical-align:middle}
+
+/* Round-2 tokenized utilities: replace per-screen inline layout/typography. */
+.acct-meta-tight { margin-block-start: 0; }
+.acct-block-gap { margin-block-start: var(--hym-space-3); }
+.acct-wrap-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hym-space-2); }
+.acct-wrap-column { display: flex; flex-direction: column; gap: var(--hym-space-2); }
+.acct-sheet-section { display: flex; flex-direction: column; gap: var(--hym-space-3); }
+.acct-sheet-field { display: flex; flex-direction: column; gap: var(--hym-space-2); }
+.acct-sheet-field-row { display: flex; align-items: center; gap: var(--hym-space-2); }
+.acct-sheet-field-row--between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hym-space-2);
+  margin-block-start: var(--hym-space-1);
+}
+.acct-sheet-row-label { font-size: var(--hym-fs-small); line-height: var(--hym-lh-ui); color: var(--hym-text-secondary); }
+.acct-sheet-label-gap { margin-block-start: var(--hym-space-2); }
+.acct-faq-title { display: block; margin-block-end: var(--hym-space-1); font-weight: var(--hym-fw-bold); }
+.acct-faq-answer {
+  margin: 0;
+  font-size: var(--hym-fs-small);
+  line-height: var(--hym-lh-body);
+  color: var(--hym-text-secondary);
+}
+.acct-faq-answer--spaced { margin-block-start: var(--hym-space-2); }
+.acct-faq-category { display: flex; flex-direction: column; gap: var(--hym-space-1); }
+.acct-faq-heading {
+  margin: var(--hym-space-2) 0 var(--hym-space-1);
+  font-size: var(--hym-fs-small);
+  color: var(--hym-accent-text);
+}
+.acct-faq-question {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hym-text-primary);
+  font: inherit;
+  font-weight: var(--hym-fw-bold);
+  text-align: start;
+  cursor: pointer;
+}
+.acct-faq-question:focus-visible {
+  outline: none;
+  box-shadow: var(--hym-focus-ring-v2);
+}
+.acct-notif-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--hym-space-2);
+  margin-block-start: var(--hym-space-2);
+}
+.acct-notif-action-row { display: flex; flex-wrap: wrap; gap: var(--hym-space-2); }
+.acct-notif-head--between { justify-content: space-between; }
+.acct-settings-stack { display: flex; flex-direction: column; gap: var(--hym-space-3); }
+.acct-settings-quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--hym-space-3);
+}
+.acct-settings-title { margin: 0; }
+.acct-settings-sub { margin-block-start: var(--hym-space-1); }
+.acct-settings-actions { display: flex; gap: var(--hym-space-2); }
+.acct-settings-retry { margin-block-start: var(--hym-space-2); }
+.acct-settings-error { margin: 0; color: var(--hym-role-danger-text); }
 
 /* Account menu groups */
 .acct-group__title{margin:14px 6px 6px;font-size:.78rem;font-weight:700;color:var(--ink-3, var(--ink-2));letter-spacing:0}

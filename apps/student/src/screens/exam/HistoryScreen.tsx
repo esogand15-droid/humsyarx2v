@@ -8,6 +8,7 @@ import { DsBadge, DsButton, DsCard, DsEmpty } from '../../design/components';
 import { Icon } from '../../icons';
 import { OPTION_LETTERS, exam, type HistoryPayload } from '../../lib/exam';
 import { faDate, faNum, faPercent } from '../../lib/fa';
+import { prefersReducedMotion } from '../../lib/motion';
 
 const PAGE_SIZE = 10;
 
@@ -150,7 +151,10 @@ export function HistoryScreen() {
                 pageSize={PAGE_SIZE}
                 onPageChange={(p) => {
                   setCurrentPage(p);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.scrollTo({
+                    top: 0,
+                    behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                  });
                 }}
               />
             )}

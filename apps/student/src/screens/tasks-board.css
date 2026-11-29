@@ -82,6 +82,7 @@
   width: 3px; border-radius: 0 3px 3px 0; background: var(--tb-pr);
 }
 .tb-card.is-urgent { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hym-role-danger-solid, #e5484d) 45%, transparent); }
+.tb-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--hym-accent), 0 0 0 5px var(--hym-accent-subtle); }
 .tb-card.is-dragging { opacity: .45; }
 .tb-card.is-done { opacity: .72; }
 .tb-card.is-done .tb-card__title { text-decoration: line-through; color: var(--hym-text-secondary); }

@@ -7,7 +7,7 @@ import { DsBadge, DsButton, DsCard, DsEmpty, DsSegmented, DsSkeleton } from '../
 import { Icon } from '../icons';
 import { errorText } from '../lib/api';
 import { faNum } from '../lib/fa';
-import { rankByTier } from '../lib/prestige';
+import { badgeIcon, rankByTier } from '../lib/prestige';
 import {
   profileApi,
   type BadgesPayload,
@@ -199,7 +199,9 @@ export function BadgesScreen() {
                           onClick={() => void togglePin(item.key, true)}
                           aria-label={`برداشتن ${item.title} از ویترین`}
                         >
-                          <span className="bdg-slot__icon">{item.icon}</span>
+                          <span className="bdg-slot__icon" aria-hidden="true">
+                            <Icon name={badgeIcon(item.key)} size={26} />
+                          </span>
                           <span className="bdg-slot__title">{item.title}</span>
                         </button>
                       ) : (
@@ -221,7 +223,9 @@ export function BadgesScreen() {
                         const pct = b.next_target ? Math.min(100, (b.value / b.next_target) * 100) : 100;
                         return (
                           <div key={b.key} className="bdg-prog__row">
-                            <span className="bdg-prog__icon" aria-hidden="true">{b.icon}</span>
+                            <span className="bdg-prog__icon" aria-hidden="true">
+                              <Icon name={badgeIcon(b.key)} size={22} />
+                            </span>
                             <div className="bdg-prog__body">
                               <div className="bdg-prog__line">
                                 <strong>{b.title}</strong>
@@ -294,7 +298,9 @@ export function BadgesScreen() {
                     <div className="bdg-globals">
                       {globals.map((g) => (
                         <div key={g.key} className="bdg-global">
-                          <span className="bdg-prog__icon" aria-hidden="true">{g.icon}</span>
+                          <span className="bdg-prog__icon" aria-hidden="true">
+                            <Icon name={badgeIcon(g.key)} size={20} />
+                          </span>
                           <strong>{g.title}</strong>
                           <DsBadge tone={g.owned_by_me ? 'success' : g.claimed ? 'neutral' : 'warning'}>
                             {g.claimed ? (g.owned_by_me ? 'متعلق به شما' : `دارنده: ${g.owner_name || 'دانشجو'}`) : 'آزاد'}

@@ -339,7 +339,7 @@ export function MeScreen() {
               <Brand size="xl" />
               <h2 className="acct-identity__name">{displayName}</h2>
               {profileUser?.nickname && realName && (
-                <p className="acct-identity__meta" style={{ marginTop: 0 }}>
+                <p className="acct-identity__meta acct-meta-tight">
                   نام واقعی: {realName}
                 </p>
               )}
@@ -366,7 +366,7 @@ export function MeScreen() {
                   </DsBadge>
                 )}
               </div>
-              <div style={{ marginTop: 10 }}>
+              <div className="acct-block-gap">
                 <DsButton variant="secondary" size="sm" onClick={() => openSheet('profile', false)}>
                   <Icon name="i-pen" size={14} />
                   <span>ویرایش اطلاعات تحصیلی و لقب</span>
@@ -387,7 +387,7 @@ export function MeScreen() {
               </div>
 
               {webLoginCode ? (
-                <div className="acct-code-row" style={{ flexWrap: 'wrap' }}>
+                <div className="acct-code-row acct-wrap-row">
                   <div className="acct-code-box" aria-live="polite">
                     <bdi dir="ltr" className="acct-code-box__val">
                       {codeVisible ? webLoginCode : maskedCode}
@@ -449,7 +449,7 @@ export function MeScreen() {
                   </p>
                 </div>
                 {referral.link && (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <div className="acct-wrap-row">
                     <DsButton
                       variant="secondary"
                       size="sm"
@@ -677,10 +677,10 @@ export function MeScreen() {
         backLabel="بازگشت به امنیت حساب"
       >
         {activeSheet === 'profile' && (
-          <div key="profile" className="acct-sheet-body mo-sheet-swap" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <DsCard level="sunken" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div key="profile" className="acct-sheet-body mo-sheet-swap acct-sheet-section">
+            <DsCard level="sunken" className="acct-sheet-field">
               <label className="ds-field__label">نام و نام خانوادگی</label>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="acct-sheet-field-row">
                 <input
                   className="ds-input"
                   value={nameInput}
@@ -693,9 +693,9 @@ export function MeScreen() {
               </div>
             </DsCard>
 
-            <DsCard level="sunken" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <DsCard level="sunken" className="acct-sheet-field">
               <label className="ds-field__label">لقب نمایشی (برای نمایش در لیدربرد)</label>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="acct-sheet-field-row">
                 <input
                   className="ds-input"
                   value={nicknameInput}
@@ -717,8 +717,8 @@ export function MeScreen() {
                   تغییر لقب بعدی از: {faDate(profileUser.next_change_at, 'تاریخی اعلام نشده')}
                 </span>
               )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-                <span style={{ fontSize: '0.84rem' }}>نمایش نام واقعی کنار/جایگزین لقب</span>
+              <div className="acct-sheet-field-row--between">
+                <span className="acct-sheet-row-label">نمایش نام واقعی کنار/جایگزین لقب</span>
                 <Switch
                   label="نمایش نام واقعی"
                   checked={profileUser?.show_real_name ?? true}
@@ -727,9 +727,9 @@ export function MeScreen() {
               </div>
             </DsCard>
 
-            <DsCard level="sunken" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <DsCard level="sunken" className="acct-sheet-field">
               <label className="ds-field__label">شمارهٔ دانشجویی</label>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="acct-sheet-field-row">
                 <input
                   className="ds-input ds-input--ltr"
                   value={studentIdInput}
@@ -742,9 +742,9 @@ export function MeScreen() {
               </div>
             </DsCard>
 
-            <DsCard level="sunken" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <DsCard level="sunken" className="acct-sheet-field">
               <label className="ds-field__label">گروه ثابت کلاسی</label>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="acct-sheet-field-row">
                 <DsChip selected={(profileUser?.registered_group || profileUser?.group || user?.group) === '1'} onClick={() => void saveGroup('1')}>
                   گروه ۱
                 </DsChip>
@@ -753,8 +753,8 @@ export function MeScreen() {
                 </DsChip>
               </div>
 
-              <label className="ds-field__label" style={{ marginTop: 6 }}>گروه آموزشی برنامه هفتگی</label>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <label className="ds-field__label acct-sheet-label-gap">گروه آموزشی برنامه هفتگی</label>
+              <div className="acct-sheet-field-row">
                 <DsChip selected={profileUser?.educational_group === 'male'} onClick={() => void saveEduGroup('male')}>
                   برادران
                 </DsChip>
@@ -765,7 +765,7 @@ export function MeScreen() {
             </DsCard>
 
             {intakes.length > 0 && (
-              <DsCard level="sunken" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <DsCard level="sunken" className="acct-sheet-field">
                 <label className="ds-field__label" htmlFor="me-intake-select">ورودی تحصیلی</label>
                 <select
                   id="me-intake-select"
@@ -820,7 +820,7 @@ export function MeScreen() {
         )}
 
         {activeSheet === 'faq' && (
-          <div key="faq" className="acct-sheet-body mo-sheet-swap" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div key="faq" className="acct-sheet-body mo-sheet-swap acct-sheet-section">
             <input
               type="search"
               className="ds-input"
@@ -833,11 +833,11 @@ export function MeScreen() {
               faqSearchResults.length === 0 ? (
                 <p className="ds-card__sub">پاسخی با این عبارت پیدا نشد.</p>
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="acct-wrap-column">
                   {faqSearchResults.map((item) => (
                     <DsCard key={item.id} level="sunken">
-                      <strong style={{ display: 'block', marginBottom: 4 }}>{item.question}</strong>
-                      <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-2)', lineHeight: 1.7 }}>
+                      <strong className="acct-faq-title">{item.question}</strong>
+                      <p className="acct-faq-answer">
                         {item.answer}
                       </p>
                     </DsCard>
@@ -846,31 +846,22 @@ export function MeScreen() {
               )
             ) : faqCategories.length > 0 ? (
               faqCategories.map((cat) => (
-                <div key={cat.name} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <h4 style={{ margin: '6px 0 2px', fontSize: '0.88rem', color: 'var(--brand)' }}>{cat.name}</h4>
+                <div key={cat.name} className="acct-faq-category">
+                  <h4 className="acct-faq-heading">{cat.name}</h4>
                   {cat.items.map((item) => {
                     const isOpen = faqOpenId === item.id;
                     return (
                       <DsCard key={item.id} level="sunken">
                         <button
                           type="button"
+                          className="acct-faq-question"
                           onClick={() => setFaqOpenId(isOpen ? null : item.id)}
-                          style={{
-                            width: '100%',
-                            textAlign: 'right',
-                            background: 'none',
-                            border: 0,
-                            color: 'inherit',
-                            font: 'inherit',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            padding: 0,
-                          }}
+                          aria-expanded={isOpen}
                         >
                           {item.question}
                         </button>
                         {isOpen && (
-                          <p style={{ margin: '8px 0 0', fontSize: '0.84rem', color: 'var(--ink-2)', lineHeight: 1.7 }}>
+                          <p className="acct-faq-answer acct-faq-answer--spaced">
                             {item.answer}
                           </p>
                         )}

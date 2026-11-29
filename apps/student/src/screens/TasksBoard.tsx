@@ -137,6 +137,8 @@ export function TasksBoard({ tasks, setTasks, loading, error }: Props) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overCol, setOverCol] = useState<TaskStatus | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [moveStatus, setMoveStatus] = useState('');
+  const [keyboardMovedId, setKeyboardMovedId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!confirmDel) return undefined;
@@ -227,8 +229,7 @@ export function TasksBoard({ tasks, setTasks, loading, error }: Props) {
     }
   }
 
-  async function patchTask(t: StudyTask, p: Partial<Pick<StudyTask, 'status' | 'priority' | 'urgent'>>) {
-    const snapshot = tasks;
+  async function patchTask(t: StudyTask, p: Partial<Pick<StudyTask, 'status' | 'priority' | 'urgent'>>) {    const snapshot = tasks;
     const now = new Date().toISOString();
     commit((list) =>
       list.map((x) => {
@@ -247,9 +248,14 @@ export function TasksBoard({ tasks, setTasks, loading, error }: Props) {
     setActionErr('');
     try {
       await studyTasks.update(t.task_id, p);
+      if (p.status) {
+        const dest = COLUMNS.find((c) => c.key === p.status);
+        setMoveStatus(dest ? `«${t.title}» به «${dest.title}» منتقل شد.` : 'تسک جابهجا شد.');
+      }
     } catch (err) {
       commit(() => snapshot);
       setActionErr(errorText(err, 'تغییر تسک ذخیره نشد.'));
+      setMoveStatus('جابهجایی تسک ذخیره نشد؛ تغییر برگردانده شد.');
     }
   }
 
@@ -269,6 +275,12 @@ export function TasksBoard({ tasks, setTasks, loading, error }: Props) {
     }
   }
 
+  const moveCard = (t: StudyTask, to: TaskStatus) => {
+    if (statusOf(t) === to) return;
+    setKeyboardMovedId(t.task_id);
+    void patchTask(t, { status: to });
+  };
+
   const nextPriority = (p: TaskPriority): TaskPriority => PRIORITY_ORDER[(PRIORITY_ORDER.indexOf(p) + 1) % PRIORITY_ORDER.length];
 
   const renderCard = (t: StudyTask) => {
@@ -279,7 +291,23 @@ export function TasksBoard({ tasks, setTasks, loading, error }: Props) {
     return (
       <article
         key={t.task_id}
+        ref={(el) => {
+          if (keyboardMovedId === t.task_id) {
+            el?.focus({ preventScroll: true });
+            setKeyboardMovedId(null);
+          }
+        }}
         className={`tb-card is-${st} pr-${pr}${t.urgent ? ' is-urgent' : ''}${dragId === t.task_id ? ' is-dragging' : ''}`}
+        tabIndex={0}
+        aria-label={`${t.title} — ${COLUMNS.find((c) => c.key === st)?.title || ''}`}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          const idx = COLUMNS.findIndex((c) => c.key === st);
+          const next = e.key === 'ArrowLeft' ? idx - 1 : e.key === 'ArrowRight' ? idx + 1 : -1;
+          if (next < 0 || next >= COLUMNS.length) return;
+          e.preventDefault();
+          moveCard(t, COLUMNS[next].key);
+        }}
         draggable
         onDragStart={(e) => {
           setDragId(t.task_id);
@@ -325,7 +353,7 @@ export function TasksBoard({ tasks, setTasks, loading, error }: Props) {
           </div>
           <div className="tb-card__actions">
             {MOVES[st].map((m) => (
-              <button key={m.to} type="button" className="tb-act tb-act--move" onClick={() => void patchTask(t, { status: m.to })}>
+              <button key={m.to} type="button" className="tb-act tb-act--move" onClick={() => moveCard(t, m.to)} aria-label={`${t.title}: ${m.label}`}>
                 {m.label}
               </button>
             ))}
@@ -458,6 +486,7 @@ export function TasksBoard({ tasks, setTasks, loading, error }: Props) {
         </form>
       </DsCard>
 
+      <p className="sr-only" role="status" aria-live="polite">{moveStatus}</p>
       {(error || actionErr) && (
         <p className="tb-err" role="alert">
           <Icon name="i-alert-circle" size={14} />

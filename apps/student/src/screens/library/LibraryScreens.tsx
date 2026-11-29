@@ -88,9 +88,9 @@ export function TermScreen() {
 export function LessonScreen() {
   const { id = '' } = useParams();
   const locState = useLocation().state as { title?: string } | null;
-  const lessonTitle = locState?.title || 'جلسه‌ها';
   const run = useCallback(() => library.sessions(id), [id]);
   const { data, error, loading, reload } = useAsync(run, [id]);
+  const lessonTitle = locState?.title || 'جلسه‌ها';
 
   return (
     <LibraryShell title={lessonTitle} sub="ویدیو، جزوه و صوت هر جلسه">

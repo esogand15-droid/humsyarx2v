@@ -288,7 +288,12 @@
 .auth-slots-container:hover,
 .auth-slots-wrap:focus-within .auth-slots-container {
   border-color: var(--hym-accent);
-  box-shadow: 0 0 0 3px var(--hym-accent-subtle);
+  box-shadow: 0 0 0 3px var(--hym-focus-ring-v2);
+}
+
+/* The real input is visually hidden; keep its keyboard focus unmistakable. */
+.auth-hidden-input:focus-visible + .auth-slots-container {
+  box-shadow: 0 0 0 3px var(--hym-focus-ring-v2);
 }
 
 .auth-slot-box {

@@ -439,10 +439,11 @@ export function LoginScreen() {
                 placeholder="HY-0000-0000"
                 disabled={busy}
                 aria-label="کد ۸ کاراکتری ورود"
+                aria-describedby="auth-code-hint"
               />
             </div>
 
-            <div className={`auth-code-hint ${canRequest ? 'auth-code-hint--ready' : ''}`}>
+            <div className="auth-code-hint" id="auth-code-hint">
               <Icon name={canRequest ? 'i-check' : 'i-info'} size={15} />
               <span>
                 {canRequest

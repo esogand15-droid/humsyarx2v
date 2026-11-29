@@ -264,8 +264,8 @@ export function NotificationsScreen() {
                       key={item.id}
                       className={`acct-notif-card${!item.read ? ' is-unread' : ''}`}
                     >
-                      <div className="acct-notif-head" style={{ justifyContent: 'space-between' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div className="acct-notif-head acct-notif-head--between">
+                        <div className="acct-wrap-row">
                           <span className={iconCls} aria-hidden="true">
                             <Icon name={iconName} size={18} />
                           </span>
@@ -281,20 +281,11 @@ export function NotificationsScreen() {
 
                       {item.body && <p className="acct-notif-body">{item.body}</p>}
 
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 8,
-                          flexWrap: 'wrap',
-                          marginTop: 6,
-                        }}
-                      >
+                      <div className="acct-notif-actions">
                         <span className="acct-notif-time">
                           {item.created_at ? formatNotifTime(item.created_at) : ''}
                         </span>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <div className="acct-notif-action-row">
                           {!item.read && (
                             <DsButton variant="ghost" size="sm" onClick={() => void markRead([item.id])}>
                               خوانده شد
@@ -304,7 +295,12 @@ export function NotificationsScreen() {
                             <Icon name="i-pin" size={14} />
                             <span>{item.pinned ? 'برداشتن سنجاق' : 'سنجاق'}</span>
                           </DsButton>
-                          <DsButton variant="ghost" size="sm" onClick={() => void removeNotif(item)}>
+                          <DsButton
+                            variant="ghost"
+                            size="sm"
+                            aria-label="حذف اعلان"
+                            onClick={() => void removeNotif(item)}
+                          >
                             <Icon name="i-trash" size={14} />
                           </DsButton>
                         </div>
@@ -316,15 +312,15 @@ export function NotificationsScreen() {
             )}
           </>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <DsCard level="sunken" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div className="acct-settings-stack">
+            <DsCard level="sunken" className="acct-settings-quick">
               <div>
-                <h3 className="ds-card__title" style={{ margin: 0 }}>تنظیم سریع همه دسته‌ها</h3>
-                <p className="ds-card__sub" style={{ margin: '4px 0 0' }}>
-                  همه ۱۶ دسته اعلان بین وب‌اپ و سامانه یکپارچه اعمال می‌شوند.
+                <h3 className="ds-card__title acct-settings-title">تنظیم سریع همه دسته‌ها</h3>
+                <p className="ds-card__sub acct-settings-sub">
+                  همه {faNum(16)} دسته اعلان بین وب‌اپ و سامانه یکپارچه اعمال می‌شوند.
                 </p>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="acct-settings-actions">
                 <DsButton variant="secondary" size="sm" disabled={busyAll} onClick={() => void toggleAllPrefs(true)}>
                   روشن کردن همه
                 </DsButton>
@@ -336,8 +332,8 @@ export function NotificationsScreen() {
 
             {settingsErr && (
               <DsCard>
-                <p style={{ color: 'var(--danger)', margin: 0 }}>{settingsErr}</p>
-                <div style={{ marginTop: 8 }}>
+                <p className="acct-settings-error" role="alert">{settingsErr}</p>
+                <div className="acct-settings-retry">
                   <DsButton variant="secondary" size="sm" onClick={() => void loadSettings()}>
                     تلاش دوباره
                   </DsButton>
