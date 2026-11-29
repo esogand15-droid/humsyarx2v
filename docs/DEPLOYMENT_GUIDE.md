@@ -49,7 +49,7 @@ TELEGRAM_TOKEN=PUT_YOUR_TELEGRAM_BOT_TOKEN_HERE
 
 # Ø¢Ø¯Ø±Ø³ Ù„ÙˆÚ©Ø§Ù„ Ø¨Ø§Øª Ø§ÛŒâ€ŒÙ¾ÛŒâ€ŒØ¢ÛŒ Ø¨Ø±Ø§ÛŒ Ø§Ù†ØªÙ‚Ø§Ù„ Ø³Ø±ÛŒØ¹ Ùˆ Ù†Ø§Ù…Ø­Ø¯ÙˆØ¯ ÙØ§ÛŒÙ„ ØªØ§ Û² Ú¯ÛŒÚ¯Ø§Ø¨Ø§ÛŒØª
 TELEGRAM_LOCAL_API_URL=http://127.0.0.1:8081
-TELEGRAM_API_ID=34514776
+TELEGRAM_API_ID=PUT_YOUR_TELEGRAM_API_ID_HERE
 TELEGRAM_API_ID=PUT_YOUR_TELEGRAM_API_ID_HERE
 TELEGRAM_API_HASH=PUT_YOUR_TELEGRAM_API_HASH_HERE
 # Ø¢Ø¯Ø±Ø³ Ù¾Ø§ÛŒÙ‡ ÙˆØ¨â€ŒØ§Ù¾ Ùˆ Ø¯Ø§Ù…Ù†Ù‡ Ø§ØµÙ„ÛŒ
