@@ -108,6 +108,27 @@ class UrlImportStaticTests(unittest.TestCase):
         core = read("db", "core.py")
         self.assertIn("url_import_jobs", core)
 
+    def test_ref_registration_accepts_string_return(self):
+        """ref_add_file returns a string id; do not index it like a dict."""
+        import asyncio
+        from unittest.mock import AsyncMock, patch
+
+        os.environ.setdefault("MONGODB_URI", "mongodb://127.0.0.1:27017/humsyar_test")
+        import backend.services.url_import_service as svc
+
+        async def _run():
+            with patch.object(svc.db, "ref_add_file",
+                              AsyncMock(return_value="ref-id-123")) as add:
+                result = await svc._register_content(
+                    {"kind": "ref", "target_id": "book-1",
+                     "meta": {"lang": "fa", "volume": 2, "description": "d"}},
+                    "TG-FILE-ID", "book.pdf", "application/pdf", 42)
+            return result, add
+
+        result, add = asyncio.run(_run())
+        self.assertEqual(result, "ref-id-123")
+        add.assert_awaited_once_with("book-1", "fa", "TG-FILE-ID", 2, "d")
+
     def test_router_rbac_and_endpoints(self):
         src = read("api", "routers", "url_import.py")
         self.assertIn("get_content_admin_user", src)

@@ -305,7 +305,10 @@ async def _register_content(job: dict, file_id: str, filename: str,
     item = await db.ref_add_file(job["target_id"], meta.get("lang") or "fa",
                                  file_id, int(meta.get("volume") or 1),
                                  meta.get("description") or "")
-    return str(item["_id"])
+    # db.ref_add_file returns the inserted/existing document id as a string;
+    # indexing it like a dict used to raise TypeError after the Telegram upload
+    # had already succeeded, leaving an orphaned file in the job checkpoint.
+    return str(item)
 
 
 async def _run_pipeline(job_id: str) -> None:
