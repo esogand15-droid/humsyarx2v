@@ -522,10 +522,9 @@ export function AiChatScreen() {
                       <Icon name="i-file-text" size={14} />
                       <span>جزوه‌نویس هوشمند PDF</span>
                     </button>
-                    <button type="button" className="ds-chip" onClick={() => navigate('/ai/image')}>
-                      <Icon name="i-palette" size={14} />
-                      <span>ساخت تصویر پزشکی</span>
-                    </button>
+                    {/* 🧠 فاز ۵ — دکمهٔ جداگانهٔ عکسساز حذف شد: هوشیار خودش
+                        نیت «عکس بساز» را در چت تشخیص میدهد. صفحهٔ /ai/image
+                        برای گالری و لینکهای قدیمی زنده میماند. */}
                   </div>
                   {!blocked && !quotaOut && (
                     <div className="aic-starters" role="list" aria-label={`پیشنهادهای شروع`}>

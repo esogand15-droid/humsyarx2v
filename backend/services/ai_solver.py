@@ -3972,8 +3972,9 @@ async def show_ai_intro(update: Update, context: ContextTypes.DEFAULT_TYPE):
             InlineKeyboardButton("📚 آزمون‌ساز از PDF", callback_data='quiz:main'),
         ],
     ]
-    if cfg.get('image_enabled'):
-        _kb_rows.append([InlineKeyboardButton("🎨 ساخت تصویر", callback_data='aiu:imgstart')])
+    # 🧠 فاز ۵ — دکمهٔ جداگانهٔ ساخت تصویر حذف شد: هوشیار خودش نیت را
+    # در چت تشخیص میدهد. callback قدیمی (aiu:imgstart) و حالت
+    # ai_image_prompt برای پیامهای قدیمی زنده میمانند و حذف نمیشوند.
     if cfg.get('live_enabled', True):
         if _live_url and getattr(update.effective_chat, 'type', 'private') == 'private':
             from telegram import WebAppInfo
