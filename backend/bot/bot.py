@@ -1674,6 +1674,11 @@ async def unified_file_handler(update: Update, context: ContextTypes.DEFAULT_TYP
     if context.user_data.get('mode') == 'ai_query' and is_pdf_file:
         return await handle_ai_media(update, context)
 
+    # ج۲) ادمین محتوا در حال آپلود فایل جلسه/رفرنس است: باید قبل از هوشیار
+    # به ca_file_handler برسد، وگرنه ویدیو/صوت به منوی «هوشیار» می‌رود و ذخیره نمی‌شود
+    if context.user_data.get('ca_mode', '') in ('waiting_file', 'waiting_ref_file') and await db.is_content_admin(uid):
+        return await ca_file_handler(update, context)
+
     # د) تشخیص هوشمند خودکار: با ارسال هر فایل صوتی (m4a, mp3, voice) یا ویدیو در هر کجای ربات
     if is_media_file:
         context.user_data['pending_smart_media_msg'] = msg
